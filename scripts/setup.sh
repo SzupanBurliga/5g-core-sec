@@ -106,7 +106,7 @@ stage_cluster() {
 	fi
 	kubectl get nodes
 	log "CNI / sieć:"
-	ls -1 /etc/cni/net.d/ 2>/dev/null || true
+	sudo ls -1 /etc/cni/net.d/ 2>/dev/null || true
 	kubectl get pods -n kube-system 2>/dev/null | grep -Ei 'canal|calico|cilium|flannel|multus' || true
 	stage_npcheck
 }
@@ -117,14 +117,14 @@ stage_npcheck() {
 	local out="${REPO_ROOT}/results/np-enforcement-check.txt" t="np-test"
 	mkdir -p "${REPO_ROOT}/results"
 	{
-		echo "# $(date -Iseconds)  CNI: $(ls -1 /etc/cni/net.d/ 2>/dev/null | tr '\n' ' ')"
+		echo "# $(date -Iseconds)  CNI: $(sudo ls -1 /etc/cni/net.d/ 2>/dev/null | tr '\n' ' ')"
 		kubectl create namespace "$t" --dry-run=client -o yaml | kubectl apply -f -
 		kubectl -n "$t" run srv --image=nginx:1.27-alpine --labels=app=srv --port=80 2>&1 || true
 		kubectl -n "$t" expose pod srv --port=80 2>&1 || true
 		kubectl -n "$t" run cli --image=curlimages/curl:8.10.1 --command -- sleep 3600 2>&1 || true
 		kubectl -n "$t" wait pod --all --for=condition=Ready --timeout=180s
 		local before after
-		before="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null || echo FAIL)"
+		before="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null)"; [ "$before" = 200 ] || before="FAIL(${before:-000})"
 		echo "PRZED default-deny: curl http://srv -> ${before}"
 		kubectl -n "$t" apply -f - <<'YAML'
 apiVersion: networking.k8s.io/v1
@@ -133,7 +133,7 @@ metadata: {name: default-deny}
 spec: {podSelector: {}, policyTypes: [Ingress]}
 YAML
 		sleep 5
-		after="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null || echo BLOCKED)"
+		after="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null)"; [ "$after" = 200 ] || after="BLOCKED(${after:-000})"
 		echo "PO default-deny:    curl http://srv -> ${after}"
 		if [ "$before" = "200" ] && [ "$after" != "200" ]; then
 			echo "WERDYKT: NetworkPolicy EGZEKWOWANA"
