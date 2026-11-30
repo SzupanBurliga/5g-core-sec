@@ -1,195 +1,62 @@
-# Faza 4 / 02 — reguły allow po default-deny (01).
-# Pary wg architektury SBI free5GC: wszystkie NF rejestrują się w NRF; AMF woła
-# AUSF/UDM/SMF; SMF woła UPF(PFCP)/UDM/PCF; UDR czyta MongoDB; DNS do kube-dns.
-# Etykiety: app=free5gc, nf=<nazwa>. Port SBI: 8000. MongoDB: 27017.
-# PARY ZWERYFIKUJ z konfiguracją free5GC przed prezentacją (nie zgadywać ról).
+# Faza 4 / 02 — reguły allow po default-deny (01). WYGENEROWANE: scripts/gen-np-allow.py
+# (nie edytuj ręcznie — zmień macierz PAIRS w generatorze i wygeneruj ponownie).
+#
+# Źródło par (2026-11-30, nie zgadywane):
+#   obs      = przepływ zmierzony `conntrack -L` na węźle podczas restart-ran + rejestracji 2 UE
+#   init     = initContainer wait-*: `nc -z $DEPENDENCIES` (np. ausf->amf, udm->pcf, nssf->udr)
+#   reg      = rejestracja NF w NRF przy starcie; callback = notyfikacje SBI (NRF NFStatusNotify,
+#              PCF/UDM -> AMF), ue-context = WebUI pyta o kontekst UE
+# Etykiety realnego klastra: NF app=free5gc,nf=<nf> (smf2/upf2 też nf=smf/upf);
+#   MongoDB app.kubernetes.io/name=mongodb (NIE app=mongodb); WebUI nf=webui; UERANSIM component=gnb|ue.
+# SBI: TCP 8000 (targetPort), MongoDB 27017. RLS UE<->gNB: UDP 4997 po sieci podów.
+# MongoDB: tylko NRF, PCF, UDR, WebUI (przed: osiągalna z każdego poda, S3).
+# WebUI: tylko z hosta/NodePort (except 10.244.0.0/16) — przejęty pod nie dosięgnie API z 'Token: admin'.
+# Ograniczenia: N2/N3/N4 (Multus/OVS) NIE podlegają NetworkPolicy; UPF ma egress dowolny (N6).
 ---
-# DNS: każdy pod może pytać kube-dns (UDP/TCP 53).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-dns-egress
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector: {}
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels: { kubernetes.io/metadata.name: kube-system }
-      ports:
-        - { protocol: UDP, port: 53 }
-        - { protocol: TCP, port: 53 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "allow-dns-egress", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{"to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}}, "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}}}], "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]}]}}
 ---
-# NRF jest hubem SBI: przyjmuje ingress na 8000 od wszystkich NF.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-to-nrf-sbi
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { nf: nrf }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - { key: nf, operator: In, values: [amf, smf, upf, ausf, udm, udr, nssf, pcf] }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-amf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
 ---
-# Wszystkie NF mogą wychodzić do NRF (8000) — rejestracja/discovery.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-egress-to-nrf
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchExpressions:
-      - { key: nf, operator: In, values: [amf, smf, upf, ausf, udm, udr, nssf, pcf] }
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchLabels: { nf: nrf }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-ausf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
 ---
-# AMF -> AUSF, UDM, SMF, NSSF (SBI 8000).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-amf-egress
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { nf: amf }
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchExpressions:
-              - { key: nf, operator: In, values: [ausf, udm, smf, nssf] }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-smf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
 ---
-# Ingress do AUSF/UDM/SMF/NSSF od AMF (SBI 8000).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ingress-from-amf
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchExpressions:
-      - { key: nf, operator: In, values: [ausf, udm, smf, nssf] }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels: { nf: amf }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-udm", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
 ---
-# SMF -> UDM, PCF, UPF (SBI 8000; PFCP do UPF to interfejs Multus N4 — poza NP).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-smf-egress
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { nf: smf }
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchExpressions:
-              - { key: nf, operator: In, values: [udm, pcf, upf] }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-udr", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}, {"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "mongodb"}}}], "ports": [{"protocol": "TCP", "port": 27017}]}]}}
 ---
-# Ingress do UDM/PCF od SMF (SBI 8000).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ingress-from-smf
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchExpressions:
-      - { key: nf, operator: In, values: [udm, pcf] }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels: { nf: smf }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-pcf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}, {"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "mongodb"}}}], "ports": [{"protocol": "TCP", "port": 27017}]}]}}
 ---
-# AUSF/UDM -> UDR (SBI 8000): dane abonentów.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-to-udr-sbi
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { nf: udr }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - { key: nf, operator: In, values: [udm, ausf, pcf] }
-      ports:
-        - { protocol: TCP, port: 8000 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-nssf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
 ---
-# UDR -> MongoDB (27017). Tylko UDR ma dostęp do bazy abonentów.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-udr-to-mongodb
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { nf: udr }
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchLabels: { app: mongodb }
-      ports:
-        - { protocol: TCP, port: 27017 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-nrf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}, {"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "mongodb"}}}], "ports": [{"protocol": "TCP", "port": 27017}]}]}}
 ---
-# Ingress do MongoDB tylko od UDR (i WebUI, jeśli współdzieli bazę).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-mongodb-ingress
-  namespace: free5gc
-  labels: { app: free5gc, hardening: "02" }
-spec:
-  podSelector:
-    matchLabels: { app: mongodb }
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - { key: nf, operator: In, values: [udr] }
-        - podSelector:
-            matchLabels: { app: webui }
-      ports:
-        - { protocol: TCP, port: 27017 }
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-upf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "upf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-webui", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "webui"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}, {"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "mongodb"}}}], "ports": [{"protocol": "TCP", "port": 27017}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-amf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "webui"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-ausf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-mongodb", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app.kubernetes.io/name": "mongodb"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "webui"}}}], "ports": [{"protocol": "TCP", "port": 27017}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-nrf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "upf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "webui"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-nssf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-pcf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-smf", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-udm", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "amf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "ausf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "smf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-udr", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udr"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nrf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "nssf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "pcf"}}}, {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "udm"}}}], "ports": [{"protocol": "TCP", "port": 8000}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "egress-upf-n6", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "upf"}}, "policyTypes": ["Egress"], "egress": [{"to": [{"ipBlock": {"cidr": "0.0.0.0/0"}}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ueransim-ue-rls", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "ueransim", "component": "ue"}}, "policyTypes": ["Ingress", "Egress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "ueransim", "component": "gnb"}}}], "ports": [{"protocol": "UDP"}]}], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "ueransim", "component": "gnb"}}}], "ports": [{"protocol": "UDP", "port": 4997}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ueransim-gnb-rls", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "ueransim", "component": "gnb"}}, "policyTypes": ["Ingress", "Egress"], "ingress": [{"from": [{"podSelector": {"matchLabels": {"app": "ueransim", "component": "ue"}}}], "ports": [{"protocol": "UDP", "port": 4997}]}], "egress": [{"to": [{"podSelector": {"matchLabels": {"app": "ueransim", "component": "ue"}}}], "ports": [{"protocol": "UDP"}]}]}}
+---
+{"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": {"name": "ingress-webui-nodeport", "namespace": "free5gc", "labels": {"app": "free5gc", "hardening": "02"}}, "spec": {"podSelector": {"matchLabels": {"app": "free5gc", "nf": "webui"}}, "policyTypes": ["Ingress"], "ingress": [{"from": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": ["10.244.0.0/16"]}}], "ports": [{"protocol": "TCP", "port": 5000}]}]}}
