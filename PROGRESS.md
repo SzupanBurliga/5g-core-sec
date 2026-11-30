@@ -39,7 +39,10 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       Na pierwszej VM (VirtualBox na Hyper-V) VM się zamrażała → nowa VM na sterowniku **HCS**
       (Windows 11 Home, Virtual Machine Platform), 4 vCPU / 12 GB / 60 GB, jądro 5.15.0-203.
       `setup.sh all` przeszedł od zera do pinga bez ręcznych poprawek (~25 min).
-- [ ] **Przypomnienie: snapshot VM przed Fazą 3** — przypomniane 2026-11-30, czekam na człowieka
+- [x] **Snapshot VM przed Fazą 3** — 2026-11-30 — `faza1-ok` (człowiek). Po starcie VM: nowe IP
+      z DHCP + nowe jądro 5.15.0-204 → rdzeń leżał. Naprawione etapami `pin-ip`, `gtp5g`
+      (przebudowa + apt-mark hold jądra), `restart-ran`; ping znów 4/4. Procedura po restarcie
+      w docs/setup-notes.md. Uwaga: snapshot `faza1-ok` wymaga tej procedury po przywróceniu.
 
 ## Faza 2 — Baseline (przed)
 - [ ] `scripts/run.sh before` (lub sam `baseline.sh results/before`)

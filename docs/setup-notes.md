@@ -54,6 +54,28 @@ Jądro 5.15.0-203-generic, gtp5g v0.8.2 buduje się. `setup.sh all` od zera do p
 ręcznych poprawek. Stara VM (VirtualBox) zostaje nieosiągalna, dopóki sterownik to hcs.
 **Druga osoba na Windows: od razu używaj sterownika HCS, nie VirtualBox.**
 
+### Po restarcie VM (HCS) — dwie pułapki, obie obsłużone w setup.sh
+
+1. **Zmiana IP z DHCP.** Default Switch dał po restarcie 10.97.0.37 zamiast 10.97.0.237;
+   kubeadm przypiął API/etcd/certyfikaty do IP z instalacji → `kubectl`: „dial tcp
+   10.97.0.237:6443: no route to host”. Etap `pin-ip` (wywoływany też w `cluster`):
+   stały adres z `--advertise-address` na interfejsie dummy `k8s0` (systemd-networkd,
+   `/etc/systemd/network/10-k8s0.*`) + `KUBELET_EXTRA_ARGS=--node-ip=...`.
+2. **Nowe jądro po restarcie.** cloud-init (`package_upgrade: true`) zainstalował
+   5.15.0-204, VM wstała na nim, a gtp5g był zbudowany pod 203 → UPF CrashLoop
+   „open Gtp5g: open link: create: operation not supported”. Etap `gtp5g` blokuje teraz
+   metapakiety jądra (`apt-mark hold linux-generic linux-image-generic linux-headers-generic`)
+   i przebudowuje moduł, gdy brak go dla bieżącego jądra. Jądra NIE zmieniamy — dopasowujemy moduł.
+
+Po restarcie / przywróceniu snapshotu (snapshot `faza1-ok` ma już zainstalowane jądro 204,
+ale moduł tylko pod 203 — wymaga tej samej procedury):
+```
+./scripts/setup.sh pin-ip
+./scripts/setup.sh gtp5g
+./scripts/setup.sh restart-ran   # UPF -> SMF -> gNB -> UE
+./scripts/setup.sh verify
+```
+
 Opis problemu na VirtualBox (dla porządku):
 
 Multipass na tym hoście używa sterownika **VirtualBox**, a Windows ma włączony Hyper-V

@@ -31,6 +31,8 @@ Użycie: $0 [etap]
 Etapy (domyślnie: all, po kolei):
   cluster     testbed-automator (CNI: Canal) -> klaster k8s single-node + npcheck
   npcheck     test egzekwowania NetworkPolicy -> results/np-enforcement-check.txt
+  pin-ip      przypnij IP z instalacji (k8s0 + kubelet --node-ip); po zmianie IP z DHCP
+  restart-ran restart UPF -> SMF -> gNB -> UE (po restarcie VM, gdy UE nie ma uesimtun0)
   gtp5g       zbuduj i załaduj moduł gtp5g (bin/install-gtp5g.sh)
   core        wdróż mongodb, networks5g, free5gc, webui
   webui-fix   popraw selektor webui-service (nf=webui)
@@ -110,7 +112,51 @@ stage_cluster() {
 	log "CNI / sieć:"
 	sudo ls -1 /etc/cni/net.d/ 2>/dev/null || true
 	kubectl get pods -n kube-system 2>/dev/null | grep -Ei 'canal|calico|cilium|flannel|multus' || true
+	stage_pin_ip
 	stage_npcheck
+}
+
+stage_pin_ip() {
+	# Multipass/HCS: VM dostaje IP z DHCP Default Switcha i po restarcie może dostać INNY.
+	# kubeadm przypiął API/etcd/certyfikaty do IP z instalacji (advertise-address), więc po
+	# zmianie: "dial tcp <stare IP>:6443: no route to host". Przypinamy to IP na stałe na
+	# interfejsie dummy k8s0 (systemd-networkd) i ustawiamy kubelet --node-ip.
+	# Klaster jest jednowęzłowy, więc wystarczy, że adres jest lokalny. Idempotentne.
+	section "PRZYPIĘCIE IP WĘZŁA (k8s0)"
+	local ip
+	ip="$(sudo grep -oP '(?<=--advertise-address=)[0-9.]+' /etc/kubernetes/manifests/kube-apiserver.yaml 2>/dev/null)"
+	[ -n "$ip" ] || die "Nie znaleziono advertise-address w kube-apiserver.yaml (klaster nie istnieje?)."
+	log "advertise-address kubeadm: $ip"
+	sudo tee /etc/systemd/network/10-k8s0.netdev >/dev/null <<EOF
+[NetDev]
+Name=k8s0
+Kind=dummy
+EOF
+	sudo tee /etc/systemd/network/10-k8s0.network >/dev/null <<EOF
+[Match]
+Name=k8s0
+
+[Network]
+Address=${ip}/32
+EOF
+	sudo systemctl restart systemd-networkd
+	local tries=15
+	until ip -4 addr show 2>/dev/null | grep -q " ${ip}/"; do
+		tries=$((tries-1)); [ "$tries" -gt 0 ] || die "Adres $ip nie pojawił się na k8s0."
+		sleep 1
+	done
+	ok "Adres $ip obecny: $(ip -br addr show k8s0 2>/dev/null)"
+	if ! grep -q -- "--node-ip=${ip}" /etc/default/kubelet 2>/dev/null; then
+		echo "KUBELET_EXTRA_ARGS=--node-ip=${ip}" | sudo tee /etc/default/kubelet >/dev/null
+		sudo systemctl restart kubelet
+		log "kubelet: --node-ip=${ip}, restart."
+	fi
+	tries=60
+	until kubectl get nodes 2>/dev/null | grep -q ' Ready '; do
+		tries=$((tries-1)); [ "$tries" -gt 0 ] || die "Węzeł nie wrócił do Ready."
+		sleep 3
+	done
+	ok "Węzeł Ready, API pod ${ip}:6443."
 }
 
 stage_npcheck() {
@@ -150,11 +196,25 @@ YAML
 stage_gtp5g() {
 	section "gtp5g"
 	git_sync "$FREE5GC_REPO" "${SRC_DIR}/free5gc-k8s"
+	# gtp5g to moduł spoza drzewa: działa tylko z jądrem, pod które go zbudowano.
+	# Automatyczna aktualizacja jądra (cloud-init package_upgrade / unattended-upgrades)
+	# + restart VM = UPF CrashLoop "open Gtp5g: ... operation not supported".
+	# Blokujemy metapakiety jądra, żeby restart nie zmieniał jądra po cichu.
+	sudo apt-mark hold linux-generic linux-image-generic linux-headers-generic >/dev/null 2>&1 \
+		&& ok "Metapakiety jądra wstrzymane (apt-mark hold)."
 	if lsmod | grep -q '^gtp5g'; then
 		ok "gtp5g już załadowany."
 		return
 	fi
 	local kernel; kernel="$(uname -r)"
+	if modprobe gtp5g 2>/dev/null || sudo modprobe gtp5g 2>/dev/null; then
+		ok "gtp5g załadowany (moduł dla $kernel już był zbudowany)."
+		return
+	fi
+	# Brak modułu dla bieżącego jądra -> nagłówki + przebudowa (stary build/ ma obiekty pod inne jądro).
+	[ -d "/lib/modules/${kernel}/build" ] || sudo apt-get install -y "linux-headers-${kernel}" \
+		|| die "Brak nagłówków linux-headers-${kernel}."
+	[ -d "${SRC_DIR}/free5gc-k8s/build/gtp5g" ] && make -C "${SRC_DIR}/free5gc-k8s/build/gtp5g" clean >/dev/null 2>&1
 	case "$kernel" in
 		6.2*|6.[3-9]*|[7-9].*)
 			warn "Jądro $kernel ≥ 6.2 — gtp5g v0.8.2 z planu B może się nie zbudować."
@@ -418,6 +478,26 @@ stage_ran() {
 	wait_running || true
 }
 
+stage_restart_ran() {
+	# Po restarcie VM / UPF: free5GC v3.2.0 SMF nie odnawia sam asocjacji PFCP z nowym UPF,
+	# a UE trzymają martwe sesje. Kolejność: UPF -> SMF -> gNB -> UE.
+	section "RESTART PŁASZCZYZNY UŻYTKOWNIKA (UPF -> SMF -> gNB -> UE)"
+	local step
+	for step in "free5gc-upf free5gc-upf2" "free5gc-smf free5gc-smf2" "ueransim-gnb" "ueransim-ue1 ueransim-ue2"; do
+		local d
+		for d in $step; do kubectl rollout restart -n "$NS" "deploy/$d" >/dev/null; done
+		for d in $step; do kubectl rollout status -n "$NS" "deploy/$d" --timeout=180s || warn "$d nie wstał"; done
+		sleep 10
+	done
+	local ue; ue="$(ue_pod)"
+	local tries=20
+	until [ -n "$ue" ] && kubectl exec -n "$NS" "$ue" -- ip link show uesimtun0 >/dev/null 2>&1; do
+		tries=$((tries-1)); [ "$tries" -gt 0 ] || { warn "UE nie ma uesimtun0."; return 1; }
+		sleep 3; ue="$(ue_pod)"
+	done
+	ok "UE ma uesimtun0 ($ue)."
+}
+
 stage_verify() {
 	section "WERYFIKACJA"
 	kubectl get pods -n "$NS" -o wide
@@ -448,6 +528,8 @@ main() {
 		-h|--help) usage; exit 0 ;;
 		cluster)    stage_cluster ;;
 		npcheck)    stage_npcheck ;;
+		pin-ip)     stage_pin_ip ;;
+		restart-ran) stage_restart_ran ;;
 		gtp5g)      stage_gtp5g ;;
 		core)       stage_core ;;
 		webui-fix)  fix_webui_selector ;;
