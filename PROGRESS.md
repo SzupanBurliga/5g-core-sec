@@ -25,14 +25,19 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 - [ ] Wersja OS/jądra zapisana w `docs/setup-notes.md`
 
 ## Faza 1 — Klaster + rdzeń 5G
-- [ ] testbed-automator: `kubectl get nodes` Ready, pody Running
-- [ ] CNI ustalone i zapisane; test egzekwowania NetworkPolicy
-      (2026-11-30: testbed-automator daje Flannel → setup.sh łata na Canal; `setup.sh npcheck`)
-- [ ] gtp5g załadowany (`lsmod | grep gtp5g`)
-- [ ] free5GC v3.2.0 (mongodb, networks5g, free5gc, webui) — pody Running
-- [ ] Abonent dodany (API WebUI / `setup.sh subscriber`)
-- [ ] UERANSIM gNB (NGAP w logach AMF) + UE
-- [ ] Test E2E ping → `results/e2e-ping.txt`
+- [x] testbed-automator: `kubectl get nodes` Ready, pody Running — 2026-11-30 — k8s v1.28.15
+- [x] CNI ustalone i zapisane; test egzekwowania NetworkPolicy — 2026-11-30 — Canal
+      (Calico v3.28.2 + Flannel v0.24.3) zamiast czystego Flannela; `results/np-enforcement-check.txt`:
+      200 przed default-deny, zablokowane po → EGZEKWOWANA
+- [x] gtp5g załadowany (`lsmod | grep gtp5g`) — 2026-11-30 — v0.8.2 na 5.15.0-202
+- [x] free5GC v3.2.0 (mongodb, networks5g, free5gc, webui) — pody Running — 2026-11-30 — 2 slice'y
+      (smf/upf + smf2/upf2); poprawki upstreamu w docs/setup-notes.md
+- [x] Abonent dodany (`setup.sh subscriber`) — 2026-11-30 — imsi-001010000000001/2, PLMN 00101
+- [x] UERANSIM gNB (NGAP w logach AMF) + UE — 2026-11-30 — rejestracja + sesja PDU OK, uesimtun0
+- [ ] Test E2E ping → `results/e2e-ping.txt` — 2026-11-30 — **zadziałał raz** (4/4, 0% strat, ~38 ms)
+      po poprawce ip_forward w UPF, potem VM zaczęła się zamrażać (soft lockupy, VirtualBox na
+      Hyper-V) i rdzeń się rozsypuje. **BLOKER: decyzja człowieka o hypervisorze** — patrz
+      docs/setup-notes.md „Niestabilność VM”. `results/e2e-ping.txt` zawiera ostatni (nieudany) ping.
 - [ ] **Przypomnienie: snapshot VM przed Fazą 3**
 
 ## Faza 2 — Baseline (przed)

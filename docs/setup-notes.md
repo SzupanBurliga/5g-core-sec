@@ -28,6 +28,34 @@ dopisuje, co zadziałało, żeby druga osoba poszła szybciej.
   - realna nazwa sekretu MongoDB w `06-secrets.yaml` (`resourceNames`),
   - czy usługi NF nazywają się dokładnie jak wartość `nf` (fallback na podIP jest w kodzie).
 
+## Stawianie 2026-11-30 (VM Osoby A) — co nie działało w upstreamie i co zmieniono
+
+Wszystko robi `scripts/setup.sh` automatycznie (apply_k, enable_upf_sysctl, fix_webui_selector).
+
+| Problem | Objaw | Poprawka |
+| --- | --- | --- |
+| `bitnami/mongodb:4.4.4-debian-10-r0` usunięty z Docker Hub | mongodb-0 ImagePullBackOff (NotFound) | `bitnamilegacy/mongodb:4.4.4` (ta sama wersja) |
+| `webui-service` selektor `app=free5gc`, pod WebUI bez własnej etykiety | NodePort 30505 trafia losowo w NF-y (connection refused) | etykieta `nf=webui` + zawężony selektor |
+| WebUI v3.2.0 (webconsole v1.1.0): `/api/login` 403 dla admin/free5gc | brak tokenu | backend akceptuje nagłówek `Token: admin` bez JWT (frontend sprawdza hasło lokalnie) — **znalezisko bezpieczeństwa: każdy z dostępem do :30505 jest adminem** |
+| Abonent: PLMN/slice na sztywno 20893/010203 | UE by się nie zarejestrował | parsowanie `ue*/ue1.yaml`: PLMN 00101, sst 1 / sd 000001 (ue2: 000002, dnn streaming) |
+| Calico CNI ustawia w podach `ip_forward=0` (Flannel: dziedziczone 1 z hosta) | UE rejestruje się, PDU OK, ping 100% strat; UPF nie routuje upfgtp→eth0 (N6) | `securityContext.sysctls: net.ipv4.ip_forward=1` tylko w podach UPF + `allowedUnsafeSysctls` w kubelecie. Zweryfikowane: 0 → 100% strat, 1 → 0% strat |
+| AMF loguje „Handle NG Setup request” | setup.sh nie wykrywał NGAP | grep `NG Setup` |
+
+**Trade-off do Fazy 4:** `net.ipv4.ip_forward` to „unsafe sysctl” — PSA `baseline` go zabrania,
+więc UPF i tak potrzebuje wyjątku (osobny namespace / poziom privileged). Wybrano sysctl per pod
+zamiast globalnego `allow_ip_forwarding` w Calico, żeby forwarding miał tylko UPF i było to widoczne w specyfikacji.
+
+### Niestabilność VM (BLOKER, decyzja człowieka)
+
+Multipass na tym hoście używa sterownika **VirtualBox**, a Windows ma włączony Hyper-V
+(`HypervisorPresent=True`) → VirtualBox działa w trybie NEM na Hyper-V. Gość jest
+okresowo wstrzymywany: w `dmesg` soft lockupy na `native_safe_halt` (CPU bezczynny)
+i skoki zegara 85 s / 444 s / 287 s / 104 s (`clocksource: Long readout interval`).
+Skutki: PLEG kubeleta nieaktywny 5 min → węzeł NotReady, containerd DeadlineExceeded,
+gNB `Aborted (core dumped)`, UE „Signal lost” → ping przestaje działać. Host ma
+40 GB RAM / 16 wątków, więc to nie brak zasobów. Ping E2E przeszedł (4/4, 0% strat,
+~38 ms), dopóki VM nie została zamrożona.
+
 ## Znane punkty uwagi
 
 - **CNI a NetworkPolicy:** testbed-automator (commit 628abb8) instaluje czysty

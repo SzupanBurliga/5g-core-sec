@@ -189,14 +189,57 @@ wait_running() {
 }
 
 apply_k() {
-	# kubectl apply -k z podmianą obrazów, których już nie ma w rejestrze.
-	# docker.io/bitnami/mongodb:4.4.4-debian-10-r0 usunięty z Docker Hub (Bitnami
-	# przeniosło stare tagi do bitnamilegacy w 2025) -> ta sama wersja 4.4.4.
+	# kubectl apply -k z poprawkami upstreamu free5gc-k8s (opis w docs/setup-notes.md):
+	#  1. docker.io/bitnami/mongodb:4.4.4-debian-10-r0 usunięty z Docker Hub (Bitnami
+	#     przeniosło stare tagi do bitnamilegacy w 2025) -> MONGO_IMAGE, ta sama 4.4.4.
+	#  2. gnb-service jako headless (clusterIP: None): radio RLS UERANSIM to UDP;
+	#     bez NAT ClusterIP UE gada wprost z IP poda gNB. Zabezpieczenie: UE gubiły
+	#     zasięg ("Signal lost for cell"), ale część przypadków pokrywała się
+	#     z zamrożeniami VM (docs/setup-notes.md), więc konieczność NIE jest dowiedziona.
+	#  3. UPF: sysctl net.ipv4.ip_forward=1 w podzie. Calico CNI (Canal) ustawia
+	#     w podach ip_forward=0 (pod Flannelem netns dziedziczył 1 z hosta), a UPF
+	#     musi routować upfgtp -> eth0 (N6). Wymaga allowedUnsafeSysctls w kubelecie.
 	local dir="$1" rendered
 	rendered="$(kubectl kustomize "$dir")" || return 1
-	printf '%s\n' "$rendered" \
-		| sed "s#image: docker.io/bitnami/mongodb:4.4.4-debian-10-r0#image: ${MONGO_IMAGE}#" \
-		| kubectl apply -n "$NS" -f -
+	printf '%s\n' "$rendered" | MONGO_IMAGE="$MONGO_IMAGE" python3 -c '
+import os, sys, yaml
+docs = [d for d in yaml.safe_load_all(sys.stdin) if d]
+for d in docs:
+    kind, meta = d.get("kind"), d.get("metadata", {})
+    if kind in ("Deployment", "StatefulSet"):
+        tpl = d["spec"]["template"]
+        for c in tpl["spec"].get("containers", []):
+            if c.get("image") == "docker.io/bitnami/mongodb:4.4.4-debian-10-r0":
+                c["image"] = os.environ["MONGO_IMAGE"]
+        if tpl.get("metadata", {}).get("labels", {}).get("nf") == "upf":
+            sc = tpl["spec"].setdefault("securityContext", {})
+            sysctls = [s for s in sc.get("sysctls", []) if s["name"] != "net.ipv4.ip_forward"]
+            sc["sysctls"] = sysctls + [{"name": "net.ipv4.ip_forward", "value": "1"}]
+    if kind == "Service" and meta.get("name") == "gnb-service":
+        d["spec"]["clusterIP"] = "None"
+yaml.safe_dump_all(docs, sys.stdout, sort_keys=False)
+' | kubectl apply -n "$NS" -f -
+}
+
+enable_upf_sysctl() {
+	# Kubelet musi dopuścić net.ipv4.ip_forward jako sysctl poda (to "unsafe" sysctl
+	# — PSA baseline go zabrania, więc UPF i tak wymaga wyjątku w Fazie 4).
+	local cfg=/var/lib/kubelet/config.yaml
+	if sudo grep -q 'net.ipv4.ip_forward' "$cfg"; then
+		ok "kubelet: allowedUnsafeSysctls zawiera net.ipv4.ip_forward."
+		return 0
+	fi
+	log "kubelet: dodaję allowedUnsafeSysctls [net.ipv4.ip_forward] i restartuję kubelet"
+	sudo grep -q '^allowedUnsafeSysctls:' "$cfg" \
+		&& die "allowedUnsafeSysctls już istnieje w $cfg — dopisz net.ipv4.ip_forward ręcznie."
+	printf 'allowedUnsafeSysctls:\n- net.ipv4.ip_forward\n' | sudo tee -a "$cfg" >/dev/null
+	sudo systemctl restart kubelet
+	local tries=30
+	until kubectl get nodes 2>/dev/null | grep -q ' Ready '; do
+		tries=$((tries-1)); [ "$tries" -gt 0 ] || die "Węzeł nie wrócił do Ready po restarcie kubeleta."
+		sleep 2
+	done
+	ok "kubelet zrestartowany, węzeł Ready."
 }
 
 stage_core() {
@@ -204,6 +247,7 @@ stage_core() {
 	local base="${SRC_DIR}/free5gc-k8s"
 	[ -d "$base" ] || die "Brak $base — uruchom najpierw etap gtp5g/clone."
 	kubectl get ns "$NS" >/dev/null 2>&1 || kubectl create namespace "$NS"
+	enable_upf_sysctl
 	# Kolejność wg README niloysh/free5gc-k8s.
 	for k in mongodb networks5g free5gc free5gc-webui; do
 		if [ -d "${base}/${k}" ]; then
@@ -344,16 +388,23 @@ stage_ran() {
 	section "UERANSIM (gNB + UE)"
 	local base="${SRC_DIR}/free5gc-k8s"
 	if [ -d "${base}/ueransim/ueransim-gnb" ]; then
+		# clusterIP jest niezmienialny: stara (nie-headless) usługa musi zniknąć przed apply.
+		if [ "$(kubectl get svc -n "$NS" gnb-service -o jsonpath='{.spec.clusterIP}' 2>/dev/null)" ] \
+			&& [ "$(kubectl get svc -n "$NS" gnb-service -o jsonpath='{.spec.clusterIP}')" != "None" ]; then
+			log "gnb-service nie jest headless — usuwam przed apply."
+			kubectl delete svc -n "$NS" gnb-service
+		fi
 		apply_k "${base}/ueransim/ueransim-gnb" || die "apply gNB nie powiodło się."
+		kubectl rollout status -n "$NS" deploy/ueransim-gnb --timeout=300s || warn "gNB nie wstał w 300 s."
 	else
 		warn "Brak ueransim/ueransim-gnb — pomijam."
 	fi
-	# Poczekaj na NGAP w logach AMF przed UE.
+	# Poczekaj na NGAP w logach AMF przed UE (AMF loguje "Handle NG Setup request").
 	log "Czekam na NGAP (AMF)..."
 	local amf tries=24
 	amf="$(nf_pod amf)"
 	while [ "$tries" -gt 0 ] && [ -n "$amf" ]; do
-		if kubectl logs -n "$NS" "$amf" 2>/dev/null | grep -qi 'NGSetup\|NG-RAN\|gNB'; then
+		if kubectl logs -n "$NS" "$amf" 2>/dev/null | grep -qi 'NG Setup'; then
 			ok "NGAP widoczny w logach AMF."
 			break
 		fi
