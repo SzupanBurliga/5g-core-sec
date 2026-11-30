@@ -69,11 +69,14 @@ ping_ok() {
 
 restart_user_plane() {
 	wait_rollouts
+	# Patche 03/04/06 przewijają wszystkie NF naraz -> rejestracje w NRF giną; restart w kolejności.
+	restart_nfs_ordered
+	wait_rollouts
 	"${SCRIPT_DIR}/setup.sh" restart-ran 2>&1 | grep -E '^\S*\[(\+|!|x)\]' || true
 }
 
 # --- patche deploymentów (część kroków) ---
-patch_net() {
+restart_nfs_ordered() {
 	# Polityki nie zrywają już nawiązanych połączeń (conntrack) — żeby naprawdę przetestować
 	# 02-allow (init wait-*, rejestracja w NRF, Mongo), restartujemy wszystkie NF.
 	# Kolejność: najpierw NRF (próba 1, 2026-11-30: restart wszystkiego naraz -> NF zarejestrowały
@@ -89,7 +92,9 @@ patch_net() {
 	log "  restart NF pod nowymi politykami (NRF, potem pozostałe)"
 	sleep 10
 }
-unpatch_net() { patch_net; }
+# net: sam restart w restart_user_plane (polityki nie zrywają nawiązanych połączeń).
+patch_net() { :; }
+unpatch_net() { :; }
 
 patch_03() {
 	# Podpięcie SA per NF; token nie jest montowany (automount=false na SA i w podzie).
