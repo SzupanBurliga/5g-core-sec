@@ -18,13 +18,16 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 - [x] shellcheck + walidacja YAML — 2026-11-02
 
 ## Faza 0 — Preflight
-- [ ] `scripts/preflight.sh` uruchomiony w VM → `results/preflight.txt`
-- [ ] Ocena względem CLAUDE.md sek. 3 (WSL? RAM? SecureBoot? SCTP?)
+- [x] `scripts/preflight.sh` uruchomiony w VM → `results/preflight.txt` — 2026-11-02 — OK
+- [x] Ocena względem CLAUDE.md sek. 3 — 2026-11-02 — Ubuntu 22.04.5, jądro
+      5.15.0-202-generic, 4 vCPU, 15 GB RAM, 58 GB dysk, Secure Boot off, SCTP ok,
+      openvswitch ok, nie WSL. Brak helm/kubectl (instaluje je Faza 1).
 - [ ] Wersja OS/jądra zapisana w `docs/setup-notes.md`
 
 ## Faza 1 — Klaster + rdzeń 5G
 - [ ] testbed-automator: `kubectl get nodes` Ready, pody Running
 - [ ] CNI ustalone i zapisane; test egzekwowania NetworkPolicy
+      (2026-11-30: testbed-automator daje Flannel → setup.sh łata na Canal; `setup.sh npcheck`)
 - [ ] gtp5g załadowany (`lsmod | grep gtp5g`)
 - [ ] free5GC v3.2.0 (mongodb, networks5g, free5gc, webui) — pody Running
 - [ ] Abonent dodany (API WebUI / `setup.sh subscriber`)
@@ -51,6 +54,11 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 ---
 
 ## Notatki / problemy
+
+- 2026-11-30: SC2259 w baseline.sh był już naprawiony w 786861f; VM zsynchronizowana
+  (git pull), `shellcheck -S warning` na VM: czysto. setup.sh: łatka CNI
+  Flannel→Canal, etap `npcheck`, `need_kubectl` nie blokuje już etapu `cluster`
+  na świeżej VM (kubectl instaluje dopiero testbed-automator).
 
 - 2026-11-02: Kod napisany na podstawie CLAUDE.md. `setup.sh` NIE uruchamiany —
   czeka na przegląd człowieka. Etykiety/porty wzięte z opisu manifestów niloysh

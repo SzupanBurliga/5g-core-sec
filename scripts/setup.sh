@@ -16,6 +16,10 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 SRC_DIR="${SRC_DIR:-${HOME}/src}"
 TESTBED_REPO="https://github.com/niloysh/testbed-automator.git"
+# Przypięty commit, względem którego napisana jest łatka CNI (patch_testbed_cni).
+TESTBED_REF="${TESTBED_REF:-628abb8}"
+# Canal = Flannel + Calico policy. Calico 3.28 wspiera k8s 1.27-1.30 (testbed: 1.28).
+CANAL_MANIFEST="${CANAL_MANIFEST:-https://raw.githubusercontent.com/projectcalico/calico/v3.28.2/manifests/canal.yaml}"
 FREE5GC_REPO="https://github.com/niloysh/free5gc-k8s.git"
 WEBUI_USER="${WEBUI_USER:-admin}"
 WEBUI_PASS="${WEBUI_PASS:-free5gc}"
@@ -24,7 +28,8 @@ usage() {
 	cat <<EOF
 Użycie: $0 [etap]
 Etapy (domyślnie: all, po kolei):
-  cluster     testbed-automator -> klaster k8s single-node
+  cluster     testbed-automator (CNI: Canal) -> klaster k8s single-node + npcheck
+  npcheck     test egzekwowania NetworkPolicy -> results/np-enforcement-check.txt
   gtp5g       zbuduj i załaduj moduł gtp5g (bin/install-gtp5g.sh)
   core        wdróż mongodb, networks5g, free5gc, webui
   subscriber  dodaj abonenta przez API WebUI (ue1)
@@ -47,9 +52,52 @@ git_sync() {
 	fi
 }
 
+patch_testbed_cni() {
+	# testbed-automator instaluje czysty Flannel, który NIE egzekwuje NetworkPolicy
+	# (S3 i hardening 01-02 byłyby bez sensu). Podmieniamy install-cni() na Canal:
+	# Flannel (sieć, ten sam podSubnet 10.244.0.0/16) + Calico (polityki).
+	# Idempotentne: znacznik "PATCH 5g-core-sec". Opis w docs/setup-notes.md.
+	local f="${SRC_DIR}/testbed-automator/install.sh"
+	if grep -q 'PATCH 5g-core-sec' "$f"; then
+		ok "install.sh już załatany (Canal)."
+		return 0
+	fi
+	log "Łatam testbed-automator/install.sh: Flannel -> Canal (${CANAL_MANIFEST})"
+	CANAL_MANIFEST="$CANAL_MANIFEST" python3 - "$f" <<'PY' || die "Łatanie install.sh nie powiodło się (zmieniła się struktura upstream?)."
+import os, sys
+p = sys.argv[1]
+s = open(p).read()
+start = s.index("# Install Flannel as CNI")
+end = s.index("# Install Multus as meta CNI")
+new = '''# Install Canal (Flannel networking + Calico NetworkPolicy) as CNI
+# PATCH 5g-core-sec: czysty Flannel nie egzekwuje NetworkPolicy.
+install-cni() {
+  if kubectl get pods -n kube-system -l k8s-app=canal 2>/dev/null | grep -q '2/2'; then
+    print_info "Canal is already running. Skipping installation."
+  else
+    print_info "Installing Canal (Flannel + Calico policy) as primary CNI ..."
+    kubectl apply -f %s
+    timer-sec 10
+    kubectl wait pods -n kube-system -l k8s-app=canal --for condition=Ready --timeout=300s
+  fi
+}
+
+''' % os.environ["CANAL_MANIFEST"]
+s = s[:start] + new + s[end:]
+s = s.replace('"Install Flannel as Primary CNI"', '"Install Canal as Primary CNI"')
+s = s.replace('"Flannel installed."', '"Canal installed."')
+open(p, "w").write(s)
+PY
+	grep -q 'PATCH 5g-core-sec' "$f" || die "Łatka nie została zastosowana."
+	ok "install.sh załatany."
+}
+
 stage_cluster() {
 	section "KLASTER (testbed-automator)"
 	git_sync "$TESTBED_REPO" "${SRC_DIR}/testbed-automator"
+	git -C "${SRC_DIR}/testbed-automator" checkout -q "$TESTBED_REF" 2>/dev/null \
+		|| warn "Nie udało się przełączyć testbed-automator na ${TESTBED_REF} (lokalne zmiany?)."
+	patch_testbed_cni
 	if kubectl get nodes >/dev/null 2>&1 && kubectl get nodes | grep -q ' Ready '; then
 		ok "Klaster już działa (węzeł Ready) — pomijam install.sh."
 	else
@@ -59,7 +107,42 @@ stage_cluster() {
 	kubectl get nodes
 	log "CNI / sieć:"
 	ls -1 /etc/cni/net.d/ 2>/dev/null || true
-	kubectl get pods -n kube-system 2>/dev/null | grep -Ei 'calico|cilium|flannel|multus' || true
+	kubectl get pods -n kube-system 2>/dev/null | grep -Ei 'canal|calico|cilium|flannel|multus' || true
+	stage_npcheck
+}
+
+stage_npcheck() {
+	# Faza 1A: czy CNI egzekwuje NetworkPolicy. curl przechodzi -> default-deny -> curl blokowany.
+	section "TEST EGZEKWOWANIA NetworkPolicy (np-test)"
+	local out="${REPO_ROOT}/results/np-enforcement-check.txt" t="np-test"
+	mkdir -p "${REPO_ROOT}/results"
+	{
+		echo "# $(date -Iseconds)  CNI: $(ls -1 /etc/cni/net.d/ 2>/dev/null | tr '\n' ' ')"
+		kubectl create namespace "$t" --dry-run=client -o yaml | kubectl apply -f -
+		kubectl -n "$t" run srv --image=nginx:1.27-alpine --labels=app=srv --port=80 2>&1 || true
+		kubectl -n "$t" expose pod srv --port=80 2>&1 || true
+		kubectl -n "$t" run cli --image=curlimages/curl:8.10.1 --command -- sleep 3600 2>&1 || true
+		kubectl -n "$t" wait pod --all --for=condition=Ready --timeout=180s
+		local before after
+		before="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null || echo FAIL)"
+		echo "PRZED default-deny: curl http://srv -> ${before}"
+		kubectl -n "$t" apply -f - <<'YAML'
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny}
+spec: {podSelector: {}, policyTypes: [Ingress]}
+YAML
+		sleep 5
+		after="$(kubectl -n "$t" exec cli -- curl -s -o /dev/null -m 5 -w '%{http_code}' http://srv 2>/dev/null || echo BLOCKED)"
+		echo "PO default-deny:    curl http://srv -> ${after}"
+		if [ "$before" = "200" ] && [ "$after" != "200" ]; then
+			echo "WERDYKT: NetworkPolicy EGZEKWOWANA"
+		else
+			echo "WERDYKT: NetworkPolicy NIE egzekwowana (lub test nieudany) — zgłoś człowiekowi"
+		fi
+		kubectl delete namespace "$t" --wait=false
+	} 2>&1 | tee "$out"
+	grep -q 'EGZEKWOWANA$' "$out" && ok "NetworkPolicy egzekwowana." || warn "NetworkPolicy NIE egzekwowana — patrz $out"
 }
 
 stage_gtp5g() {
@@ -223,12 +306,17 @@ stage_verify() {
 }
 
 main() {
-	need_kubectl
 	mkdir -p "$SRC_DIR"
 	local stage="${1:-all}"
+	# kubectl instaluje dopiero etap cluster — nie wymagaj go przed nim.
+	case "$stage" in
+		-h|--help|cluster|all) ;;
+		*) need_kubectl ;;
+	esac
 	case "$stage" in
 		-h|--help) usage; exit 0 ;;
 		cluster)    stage_cluster ;;
+		npcheck)    stage_npcheck ;;
 		gtp5g)      stage_gtp5g ;;
 		core)       stage_core ;;
 		subscriber) stage_subscriber ;;

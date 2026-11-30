@@ -30,8 +30,13 @@ dopisuje, co zadziałało, żeby druga osoba poszła szybciej.
 
 ## Znane punkty uwagi
 
-- **CNI a NetworkPolicy:** jeśli podstawowe CNI to Flannel, NetworkPolicy nie jest
-  egzekwowana → S3 "po" nie pokaże różnicy. Sprawdź w Fazie 1 i zgłoś człowiekowi.
+- **CNI a NetworkPolicy:** testbed-automator (commit 628abb8) instaluje czysty
+  Flannel, który NIE egzekwuje NetworkPolicy → S3 "po" nie pokazałoby różnicy.
+  `setup.sh` (funkcja `patch_testbed_cni`) przed `install.sh` podmienia w nim
+  `install-cni()` na **Canal** (Calico v3.28.2: Flannel v0.24.3 do sieci + Calico
+  do polityk). podSubnet bez zmian (10.244.0.0/16 w kubeadm-config i w canal.yaml),
+  Multus nadal jest meta-CNI nad Canalem. Wynik weryfikuje `setup.sh npcheck`
+  → `results/np-enforcement-check.txt`.
 - **Multus (N2/N3/N4):** NetworkPolicy nie obejmuje interfejsów macvlan/Multus.
   Opisane jako ograniczenie w S3 i `results/summary.md`. Nie obchodzimy go.
 - **Jądro ≥ 6.2 a gtp5g v0.8.2:** nie zbuduje się. Wtedy nowszy gtp5g z
@@ -52,4 +57,6 @@ Skopiuj repo do `~/src/testbed-automator`, zmiany rób tam, opisz każdą tutaj:
 co się wysypało, co zmieniłeś, dlaczego (PEP 668 / klucze apt signed-by /
 containerd SystemdCgroup / moduły jądra / wersja k8s w pkgs.k8s.io).
 
-- _(brak wpisów — uzupełnij po stawianiu)_
+- 2026-11-30 (Ubuntu 22.04, nie 24.04): łatka CNI Flannel → Canal, opis wyżej
+  w "Znane punkty uwagi". Robiona automatycznie przez `setup.sh`, idempotentna
+  (znacznik `PATCH 5g-core-sec` w install.sh). testbed-automator przypięty do 628abb8.
