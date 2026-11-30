@@ -34,11 +34,12 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       (smf/upf + smf2/upf2); poprawki upstreamu w docs/setup-notes.md
 - [x] Abonent dodany (`setup.sh subscriber`) — 2026-11-30 — imsi-001010000000001/2, PLMN 00101
 - [x] UERANSIM gNB (NGAP w logach AMF) + UE — 2026-11-30 — rejestracja + sesja PDU OK, uesimtun0
-- [ ] Test E2E ping → `results/e2e-ping.txt` — 2026-11-30 — **zadziałał raz** (4/4, 0% strat, ~38 ms)
-      po poprawce ip_forward w UPF, potem VM zaczęła się zamrażać (soft lockupy, VirtualBox na
-      Hyper-V) i rdzeń się rozsypuje. **BLOKER: decyzja człowieka o hypervisorze** — patrz
-      docs/setup-notes.md „Niestabilność VM”. `results/e2e-ping.txt` zawiera ostatni (nieudany) ping.
-- [ ] **Przypomnienie: snapshot VM przed Fazą 3**
+- [x] Test E2E ping → `results/e2e-ping.txt` — 2026-11-30 — 4/4, 0% strat, ~35 ms; potem
+      3×10 pakietów co 30 s bez strat, 0 soft lockupów, 0 restartów podów.
+      Na pierwszej VM (VirtualBox na Hyper-V) VM się zamrażała → nowa VM na sterowniku **HCS**
+      (Windows 11 Home, Virtual Machine Platform), 4 vCPU / 12 GB / 60 GB, jądro 5.15.0-203.
+      `setup.sh all` przeszedł od zera do pinga bez ręcznych poprawek (~25 min).
+- [ ] **Przypomnienie: snapshot VM przed Fazą 3** — przypomniane 2026-11-30, czekam na człowieka
 
 ## Faza 2 — Baseline (przed)
 - [ ] `scripts/run.sh before` (lub sam `baseline.sh results/before`)

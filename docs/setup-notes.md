@@ -45,7 +45,16 @@ Wszystko robi `scripts/setup.sh` automatycznie (apply_k, enable_upf_sysctl, fix_
 więc UPF i tak potrzebuje wyjątku (osobny namespace / poziom privileged). Wybrano sysctl per pod
 zamiast globalnego `allow_ip_forwarding` w Calico, żeby forwarding miał tylko UPF i było to widoczne w specyfikacji.
 
-### Niestabilność VM (BLOKER, decyzja człowieka)
+### Niestabilność VM — ROZWIĄZANE: Multipass na sterowniku HCS
+
+Rozwiązanie (2026-11-30): `multipass set local.driver=hcs` (działa na Windows 11 Home —
+wystarcza Virtual Machine Platform, pełny Hyper-V niepotrzebny) i nowa VM z `vm/cloud-init.yaml`:
+`multipass launch 22.04 --name free5gc --cpus 4 --memory 12G --disk 60G --cloud-init vm\cloud-init.yaml`.
+Jądro 5.15.0-203-generic, gtp5g v0.8.2 buduje się. `setup.sh all` od zera do pinga UE bez
+ręcznych poprawek. Stara VM (VirtualBox) zostaje nieosiągalna, dopóki sterownik to hcs.
+**Druga osoba na Windows: od razu używaj sterownika HCS, nie VirtualBox.**
+
+Opis problemu na VirtualBox (dla porządku):
 
 Multipass na tym hoście używa sterownika **VirtualBox**, a Windows ma włączony Hyper-V
 (`HypervisorPresent=True`) → VirtualBox działa w trybie NEM na Hyper-V. Gość jest

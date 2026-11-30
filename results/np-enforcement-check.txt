@@ -1,0 +1,12 @@
+# 2026-11-30T16:49:31+01:00  CNI: 10-canal.conflist calico-kubeconfig 
+namespace/np-test created
+pod/srv created
+service/srv exposed
+pod/cli created
+pod/cli condition met
+pod/srv condition met
+PRZED default-deny: curl http://srv -> 200
+networkpolicy.networking.k8s.io/default-deny created
+PO default-deny:    curl http://srv -> BLOCKED(000)
+WERDYKT: NetworkPolicy EGZEKWOWANA
+namespace "np-test" deleted

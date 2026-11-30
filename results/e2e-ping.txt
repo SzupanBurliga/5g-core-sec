@@ -1,0 +1,9 @@
+PING 8.8.8.8 (8.8.8.8) from 10.1.0.1 uesimtun0: 56(84) bytes of data.
+64 bytes from 8.8.8.8: icmp_seq=1 ttl=113 time=36.9 ms
+64 bytes from 8.8.8.8: icmp_seq=2 ttl=113 time=33.2 ms
+64 bytes from 8.8.8.8: icmp_seq=3 ttl=113 time=37.2 ms
+64 bytes from 8.8.8.8: icmp_seq=4 ttl=113 time=34.5 ms
+
+--- 8.8.8.8 ping statistics ---
+4 packets transmitted, 4 received, 0% packet loss, time 3004ms
+rtt min/avg/max/mdev = 33.180/35.452/37.234/1.678 ms

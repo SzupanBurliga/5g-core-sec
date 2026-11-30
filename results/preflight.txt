@@ -1,0 +1,53 @@
+[*] Preflight start: 2026-11-30T16:36:46+01:00
+
+==== OS / dystrybucja ====
+Distributor ID:	Ubuntu
+Description:	Ubuntu 22.04.5 LTS
+Release:	22.04
+Codename:	jammy
+
+==== Jądro ====
+5.15.0-203-generic
+
+==== CPU / RAM / dysk ====
+nproc: 4
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       248Mi       8.4Gi       0.0Ki       3.0Gi        11Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        58G  3.5G   55G   6% /
+
+==== Narzędzia ====
+git          OK  (/usr/bin/git)
+curl         OK  (/usr/bin/curl)
+helm         BRAK
+kubectl      BRAK
+docker       BRAK
+containerd   BRAK
+trivy        BRAK
+stress-ng    OK  (/usr/bin/stress-ng)
+
+==== Secure Boot ====
+SecureBoot disabled
+
+==== SCTP (NGAP gNB <-> AMF) ====
+sctp: ZAŁADOWANY
+sctp                  393216  2
+
+==== openvswitch (interfejsy Multus / OVS-CNI) ====
+openvswitch: ok
+
+==== gtp5g (moduł UPF) ====
+gtp5g: brak (ładowany przy setupie UPF)
+
+==== cloud-init ====
+status: done
+
+==== OCENA ====
+[+] Jądro nie jest WSL.
+[+] RAM 11956 MB.
+[+] Secure Boot wyłączony lub n/d.
+[+] SCTP dostępny.
+
+[+] Preflight OK — można przejść do Fazy 1.
+[*] Zapisano do: /home/ubuntu/projekt/results/preflight.txt
