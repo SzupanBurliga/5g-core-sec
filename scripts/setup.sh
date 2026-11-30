@@ -33,6 +33,7 @@ Etapy (domyślnie: all, po kolei):
   npcheck     test egzekwowania NetworkPolicy -> results/np-enforcement-check.txt
   gtp5g       zbuduj i załaduj moduł gtp5g (bin/install-gtp5g.sh)
   core        wdróż mongodb, networks5g, free5gc, webui
+  webui-fix   popraw selektor webui-service (nf=webui)
   subscriber  dodaj abonenta przez API WebUI (ue1)
   ran         wdróż UERANSIM gNB + UE
   verify      sprawdź pody Running i NGAP
@@ -213,7 +214,26 @@ stage_core() {
 		fi
 		wait_running || warn "Kontynuuję mimo niegotowych podów."
 	done
+	fix_webui_selector
 	kubectl get pods -n "$NS" -o wide
+}
+
+fix_webui_selector() {
+	# Upstream: webui-service ma selektor app=free5gc, a pod WebUI nie ma własnej etykiety,
+	# więc NodePort 30505 rozrzuca ruch na WSZYSTKIE NF-y (connection refused / losowe 404).
+	# Dodajemy nf=webui do szablonu poda i zawężamy selektor usługi. Idempotentne.
+	log "Poprawka selektora webui-service (nf=webui)"
+	kubectl patch deploy -n "$NS" free5gc-webui --type=merge \
+		-p '{"spec":{"template":{"metadata":{"labels":{"nf":"webui"}}}}}' >/dev/null
+	kubectl patch svc -n "$NS" webui-service --type=merge \
+		-p '{"spec":{"selector":{"app":"free5gc","nf":"webui"}}}' >/dev/null
+	kubectl rollout status -n "$NS" deploy/free5gc-webui --timeout=180s
+	local tries=30
+	until curl -s -m 3 -o /dev/null "http://$(node_ip):${WEBUI_NODEPORT}/"; do
+		tries=$((tries-1)); [ "$tries" -gt 0 ] || { warn "WebUI nie odpowiada na :${WEBUI_NODEPORT}"; return 1; }
+		sleep 2
+	done
+	ok "WebUI odpowiada na :${WEBUI_NODEPORT} ($(kubectl get endpoints -n "$NS" webui-service -o jsonpath='{.subsets[0].addresses[*].ip}'))"
 }
 
 node_ip() {
@@ -252,11 +272,20 @@ def field(txt, name):
     return m.group(1) if m else None
 
 st, out = call("POST", "/api/login", {"username": user, "password": pw})
-if st != 200:
+if st == 200:
+    token = json.loads(out)["access_token"]
+elif user == "admin" and pw == "free5gc":
+    # webconsole v1.1.0: admin/free5gc sprawdza TYLKO frontend (AuthHelper.js), a backend
+    # (CheckAuth/GetTenantId) traktuje nagłówek "Token: admin" jako administratora — bez JWT.
+    # Robimy to samo co frontend. To zarazem znalezisko bezpieczeństwa (docs/setup-notes.md).
+    print("[*] /api/login -> HTTP %s; używam wbudowanego tokenu administratora 'admin' (jak frontend v1.1.0)." % st)
+    token = "admin"
+else:
     sys.exit("[x] Login WebUI: HTTP %s %s" % (st, out[:200]))
-token = json.loads(out)["access_token"]
 
-files = sorted(glob.glob(os.path.join(sys.argv[1], "ue*", "ue*.yaml")))
+# Tylko pliki konfiguracji UERANSIM (z "supi:"), nie ue-deployment.yaml itp.
+files = sorted(f for f in glob.glob(os.path.join(sys.argv[1], "ue*", "*.yaml"))
+               if re.search(r"^\s*supi:", open(f).read(), re.M))
 if not files:
     sys.exit("[x] Brak plików UE w " + sys.argv[1])
 for f in files:
@@ -270,7 +299,13 @@ for f in files:
     snssai, skey = {"sst": sst, "sd": sd}, "%02x%s" % (sst, sd)
     ue = "imsi-" + imsi
     st, out = call("GET", "/api/subscriber/%s/%s" % (ue, plmn), token=token)
-    if st == 200 and imsi in out:
+    # GET zwraca pusty szkielet z echem ueId także dla NIEistniejącego abonenta —
+    # istnienie poznajemy po zapisanym kluczu permanentKey.
+    try:
+        pk = (json.loads(out).get("AuthenticationSubscription") or {}).get("permanentKey") or {}
+    except ValueError:
+        pk = {}
+    if st == 200 and pk.get("permanentKeyValue"):
         print("[+] Abonent %s (PLMN %s) już istnieje." % (ue, plmn)); continue
     body = {
         "plmnID": plmn, "ueId": ue,
@@ -364,6 +399,7 @@ main() {
 		npcheck)    stage_npcheck ;;
 		gtp5g)      stage_gtp5g ;;
 		core)       stage_core ;;
+		webui-fix)  fix_webui_selector ;;
 		subscriber) stage_subscriber ;;
 		ran)        stage_ran ;;
 		verify)     stage_verify ;;
