@@ -81,10 +81,17 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       ponowić `rollout restart` 5 deploymentów, bo RS controller czekał w backoff).
 - [x] 06 — 2026-11-30 — próba 1 OK: enableServiceLinks=false, 0 zmiennych MONGODB_* w env AMF.
 - [x] Trade-offy zapisane w `docs/setup-notes.md` (UPF/PSA, Multus, Mongo bez auth, WebUI)
-- [ ] `scripts/run.sh after`
+- [x] `scripts/run.sh after --yes-s6` — 2026-11-30 — `results/after/`. S1: NF sterowania uid 65534
+      (UPF nadal root — wyjątek); S2: brak tokenu → BLOCKED; S3: OK=37 (dozwolone pary) / BLK=44,
+      Mongo tylko NRF/PCF/UDR(+WebUI); S4: DB_URI w env deploymentu nadal (Mongo bez hasła);
+      X3 WebUI z poda: BLOCKED (HTTP 000); S5/X1/X2 bez zmian (oczekiwane); X4: RTT 36.4 ms,
+      UL 106.6 / DL 105.0 Mbit/s. S6: przebieg 1 — UE zgubił łącze RLS 2 s przed obciążeniem
+      (100% strat, `s6_run1_*`, przyczyna niepotwierdzona), przebieg 2 osobno — BLOCKED (0% strat,
+      max RTT 1.9 s). Potem restart-ran + verify: 4/4.
+- [x] `scripts/summary.sh` → `results/summary.md` — 2026-11-30
 
 ## Faza 5 — Wyniki
-- [ ] `scripts/summary.sh` → `results/summary.md`
+- [x] `scripts/summary.sh` → `results/summary.md` — 2026-11-30 (patrz Faza 4)
 - [ ] Skrypty demo + komendy asciinema
 
 ---

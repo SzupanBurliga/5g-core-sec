@@ -115,6 +115,13 @@ log "Buduję $OUT"
 	echo "- **UPF egress dowolny** (N6). **MongoDB bez uwierzytelnienia** (upstream) — 06 nie ma czego"
 	echo "  chronić; zalecenie: auth + Secret jako plik."
 	echo "- **S5/X1/X2** dotyczą obrazów i węzła — hardening namespace'u ich nie zmienia (oczekiwane)."
+	if [ -f "${AFTER}/s6_run1_resource_exhaustion.txt" ]; then
+		echo "- **S6 'po' — dwa przebiegi:** przebieg 1 (\`results/after/s6_run1_*\`, w ramach run.sh tuż po X4):"
+		echo "  UE zgubił łącze radiowe RLS z gNB (\`Radio link failure\`) 2 s PRZED startem obciążenia → 100% strat"
+		echo "  pinga, 0 restartów; przyczyna niepotwierdzona (X4 powtórzony osobno łącza nie zrywa). Przebieg 2"
+		echo "  (osobno): $(grep -E '^WERDYKT' "${AFTER}/s6_resource_exhaustion.txt" | cut -c1-60) — w tabeli."
+		echo "  SMF miał limit 250m/512Mi już przed hardeningiem, więc 05 nie zmienia wyniku S6 dla SMF."
+	fi
 	echo "- Szczegóły prób i poprawek: \`docs/setup-notes.md\` (Trade-offy hardeningu)."
 } > "$OUT"
 

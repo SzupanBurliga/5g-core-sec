@@ -1,0 +1,104 @@
+
+==== INWENTARZ (pods, svc, sa, secrets, netpol, quota, limitrange) ====
+NAME                                 READY   STATUS        RESTARTS   AGE     IP            NODE      NOMINATED NODE   READINESS GATES
+pod/free5gc-amf-644d87b564-jnk6w     1/1     Running       0          77s     10.244.0.33   free5gc   <none>           <none>
+pod/free5gc-ausf-849cd774d7-jj7nh    1/1     Running       0          77s     10.244.0.35   free5gc   <none>           <none>
+pod/free5gc-nrf-79c7b4fcc9-dh2tw     1/1     Running       0          85s     10.244.0.32   free5gc   <none>           <none>
+pod/free5gc-nssf-58f5c7584b-bvlkp    1/1     Running       0          77s     10.244.0.34   free5gc   <none>           <none>
+pod/free5gc-pcf-59d46f979-bw8jh      1/1     Running       0          77s     10.244.0.36   free5gc   <none>           <none>
+pod/free5gc-smf-577df7f46d-vg5zk     1/1     Running       0          51s     10.244.0.46   free5gc   <none>           <none>
+pod/free5gc-smf2-6948f7fbb7-sp468    1/1     Running       0          51s     10.244.0.47   free5gc   <none>           <none>
+pod/free5gc-udm-5489c68cf4-mnpzt     1/1     Running       0          76s     10.244.0.39   free5gc   <none>           <none>
+pod/free5gc-udr-869dfc7746-l5glz     1/1     Running       0          76s     10.244.0.40   free5gc   <none>           <none>
+pod/free5gc-upf-7b45bcd5d6-9t29h     1/1     Running       0          65s     10.244.0.44   free5gc   <none>           <none>
+pod/free5gc-upf2-6579bcfb5-8fdsc     1/1     Running       0          64s     10.244.0.45   free5gc   <none>           <none>
+pod/free5gc-webui-58978bfc8c-nnmqs   1/1     Running       0          76s     10.244.0.42   free5gc   <none>           <none>
+pod/mongodb-0                        1/1     Running       0          2m40s   10.244.0.26   free5gc   <none>           <none>
+pod/ueransim-gnb-6556b986f5-pdvw5    1/1     Running       0          38s     10.244.0.48   free5gc   <none>           <none>
+pod/ueransim-ue1-5c54d8bfd9-gsj8h    1/1     Terminating   0          2m41s   10.244.0.30   free5gc   <none>           <none>
+pod/ueransim-ue1-768f685fbb-fvqk2    1/1     Running       0          27s     10.244.0.49   free5gc   <none>           <none>
+pod/ueransim-ue2-56788954d7-wm2gs    1/1     Running       0          27s     10.244.0.50   free5gc   <none>           <none>
+pod/ueransim-ue2-67d45945bd-75zcv    1/1     Terminating   0          2m41s   10.244.0.31   free5gc   <none>           <none>
+
+NAME                    TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/amf-namf        ClusterIP   10.106.28.106    <none>        8000/TCP         3h21m   app=free5gc,nf=amf
+service/ausf-nausf      ClusterIP   10.101.200.147   <none>        8000/TCP         3h21m   app=free5gc,nf=ausf
+service/gnb-service     ClusterIP   None             <none>        4997/UDP         3h17m   app=ueransim,component=gnb
+service/mongodb         ClusterIP   10.105.67.28     <none>        27017/TCP        3h23m   app.kubernetes.io/name=mongodb
+service/nrf-nnrf        ClusterIP   10.109.103.63    <none>        8000/TCP         3h21m   app=free5gc,nf=nrf
+service/nssf-nnssf      ClusterIP   10.102.192.178   <none>        8000/TCP         3h21m   app=free5gc,nf=nssf
+service/pcf-npcf        ClusterIP   10.97.86.219     <none>        8000/TCP         3h21m   app=free5gc,nf=pcf
+service/smf-nsmf        ClusterIP   10.96.147.188    <none>        8000/TCP         3h21m   app=free5gc,name=smf,nf=smf
+service/smf2-nsmf       ClusterIP   10.110.77.126    <none>        8000/TCP         3h21m   app=free5gc,name=smf2,nf=smf
+service/udm-nudm        ClusterIP   10.111.40.153    <none>        8000/TCP         3h21m   app=free5gc,nf=udm
+service/udr-nudr        ClusterIP   10.100.155.204   <none>        8000/TCP         3h21m   app=free5gc,nf=udr
+service/webui-service   NodePort    10.103.216.177   <none>        5000:30505/TCP   3h17m   app=free5gc,nf=webui
+
+NAME                      SECRETS   AGE
+serviceaccount/default    0         3h23m
+serviceaccount/mongodb    1         3h23m
+serviceaccount/sa-amf     0         45m
+serviceaccount/sa-ausf    0         45m
+serviceaccount/sa-nrf     0         45m
+serviceaccount/sa-nssf    0         45m
+serviceaccount/sa-pcf     0         45m
+serviceaccount/sa-smf     0         45m
+serviceaccount/sa-udm     0         45m
+serviceaccount/sa-udr     0         45m
+serviceaccount/sa-upf     0         45m
+serviceaccount/sa-webui   0         45m
+
+NAME                                                     POD-SELECTOR                     AGE
+networkpolicy.networking.k8s.io/allow-dns-egress         <none>                           50m
+networkpolicy.networking.k8s.io/default-deny-all         <none>                           50m
+networkpolicy.networking.k8s.io/egress-amf               app=free5gc,nf=amf               50m
+networkpolicy.networking.k8s.io/egress-ausf              app=free5gc,nf=ausf              50m
+networkpolicy.networking.k8s.io/egress-nrf               app=free5gc,nf=nrf               50m
+networkpolicy.networking.k8s.io/egress-nssf              app=free5gc,nf=nssf              50m
+networkpolicy.networking.k8s.io/egress-pcf               app=free5gc,nf=pcf               50m
+networkpolicy.networking.k8s.io/egress-smf               app=free5gc,nf=smf               50m
+networkpolicy.networking.k8s.io/egress-udm               app=free5gc,nf=udm               50m
+networkpolicy.networking.k8s.io/egress-udr               app=free5gc,nf=udr               50m
+networkpolicy.networking.k8s.io/egress-upf               app=free5gc,nf=upf               50m
+networkpolicy.networking.k8s.io/egress-upf-n6            app=free5gc,nf=upf               50m
+networkpolicy.networking.k8s.io/egress-webui             app=free5gc,nf=webui             50m
+networkpolicy.networking.k8s.io/ingress-amf              app=free5gc,nf=amf               50m
+networkpolicy.networking.k8s.io/ingress-ausf             app=free5gc,nf=ausf              50m
+networkpolicy.networking.k8s.io/ingress-mongodb          app.kubernetes.io/name=mongodb   50m
+networkpolicy.networking.k8s.io/ingress-nrf              app=free5gc,nf=nrf               50m
+networkpolicy.networking.k8s.io/ingress-nssf             app=free5gc,nf=nssf              50m
+networkpolicy.networking.k8s.io/ingress-pcf              app=free5gc,nf=pcf               50m
+networkpolicy.networking.k8s.io/ingress-smf              app=free5gc,nf=smf               50m
+networkpolicy.networking.k8s.io/ingress-udm              app=free5gc,nf=udm               50m
+networkpolicy.networking.k8s.io/ingress-udr              app=free5gc,nf=udr               50m
+networkpolicy.networking.k8s.io/ingress-webui-nodeport   app=free5gc,nf=webui             50m
+networkpolicy.networking.k8s.io/ueransim-gnb-rls         app=ueransim,component=gnb       50m
+networkpolicy.networking.k8s.io/ueransim-ue-rls          app=ueransim,component=ue        50m
+
+NAME                          AGE   REQUEST                                                           LIMIT
+resourcequota/free5gc-quota   26m   pods: 18/40, requests.cpu: 1950m/4, requests.memory: 2676Mi/6Gi   limits.cpu: 8250m/16, limits.memory: 10Gi/20Gi
+
+NAME                        CREATED AT
+limitrange/free5gc-limits   2026-11-30T18:48:30Z
+
+
+==== Etykiety podów (app / nf) ====
+POD                              APP        NF
+free5gc-amf-644d87b564-jnk6w     free5gc    amf
+free5gc-ausf-849cd774d7-jj7nh    free5gc    ausf
+free5gc-nrf-79c7b4fcc9-dh2tw     free5gc    nrf
+free5gc-nssf-58f5c7584b-bvlkp    free5gc    nssf
+free5gc-pcf-59d46f979-bw8jh      free5gc    pcf
+free5gc-smf-577df7f46d-vg5zk     free5gc    smf
+free5gc-smf2-6948f7fbb7-sp468    free5gc    smf
+free5gc-udm-5489c68cf4-mnpzt     free5gc    udm
+free5gc-udr-869dfc7746-l5glz     free5gc    udr
+free5gc-upf-7b45bcd5d6-9t29h     free5gc    upf
+free5gc-upf2-6579bcfb5-8fdsc     free5gc    upf
+free5gc-webui-58978bfc8c-nnmqs   free5gc    webui
+mongodb-0                        <none>     <none>
+ueransim-gnb-6556b986f5-pdvw5    ueransim   <none>
+ueransim-ue1-5c54d8bfd9-gsj8h    ueransim   <none>
+ueransim-ue1-768f685fbb-fvqk2    ueransim   <none>
+ueransim-ue2-56788954d7-wm2gs    ueransim   <none>
+ueransim-ue2-67d45945bd-75zcv    ueransim   <none>

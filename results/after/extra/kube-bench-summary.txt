@@ -1,0 +1,25 @@
+
+==== X2 — kube-bench v0.16.0 (CIS) (2026-11-30T20:19:11+01:00) ====
+namespace/kube-bench unchanged
+job.batch/kube-bench created
+job.batch/kube-bench condition met
+
+Pełny raport: /home/ubuntu/projekt/results/after/extra/kube-bench.txt
+Liczniki (sekcja '== Summary total ==' raportu kube-bench):
+  == Summary total ==
+  70 checks PASS
+  12 checks FAIL
+  40 checks WARN
+  0 checks INFO
+  
+
+FAIL wg sekcji:
+        1 1.1
+        8 1.2
+        1 1.3
+        1 1.4
+        1 4.2
+
+WERDYKT: 12 kontroli CIS FAIL -> POSSIBLE
+Uwaga: kube-bench ocenia węzeł/control plane; hardening 01-06 działa na poziomie namespace'u free5gc,
+więc liczby PASS/FAIL nie powinny się zmienić (poza ewentualnymi kontrolami 5.x — polityki).

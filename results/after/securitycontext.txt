@@ -1,0 +1,21 @@
+
+==== securityContext per kontener ====
+POD                                  CONTAINER  PRIV      RUNASNONROOT ROOTFS   CAPS-ADD           HOST
+free5gc-amf-644d87b564-jnk6w         amf        False     -          -        -                  net=False
+free5gc-ausf-849cd774d7-jj7nh        ausf       False     -          -        -                  net=False
+free5gc-nrf-79c7b4fcc9-dh2tw         nrf        False     -          -        -                  net=False
+free5gc-nssf-58f5c7584b-bvlkp        nssf       False     -          -        -                  net=False
+free5gc-pcf-59d46f979-bw8jh          pcf        False     -          -        -                  net=False
+free5gc-smf-577df7f46d-vg5zk         smf        False     -          -        -                  net=False
+free5gc-smf2-6948f7fbb7-sp468        smf        False     -          -        -                  net=False
+free5gc-udm-5489c68cf4-mnpzt         udm        False     -          -        -                  net=False
+free5gc-udr-869dfc7746-l5glz         udr        False     -          -        -                  net=False
+free5gc-upf-7b45bcd5d6-9t29h         upf        False     -          -        NET_ADMIN          net=False
+free5gc-upf2-6579bcfb5-8fdsc         upf        False     -          -        NET_ADMIN          net=False
+free5gc-webui-58978bfc8c-nnmqs       webui      False     -          -        -                  net=False
+mongodb-0                            mongodb    False     True       -        -                  net=False
+ueransim-gnb-6556b986f5-pdvw5        gnb        False     -          -        NET_ADMIN          net=False
+ueransim-ue1-768f685fbb-fvqk2        ue         False     -          -        NET_ADMIN          net=False
+ueransim-ue2-56788954d7-wm2gs        ue         False     -          -        NET_ADMIN          net=False
+
+Uwaga: UPF zwykle wymaga uprawnień do gtp5g (privileged / NET_ADMIN) — traktuj osobno.
