@@ -31,7 +31,7 @@ for nf in $TARGETS; do
 	pod_exec "$pod" -- id || true
 
 	echo "--- Czy root (uid=0)? ---"
-	uid="$(pod_exec "$pod" -- id -u 2>/dev/null)"
+	uid="$(pod_exec "$pod" -- id -u | tr -d '[:space:]')"
 	if [ "$uid" = "0" ]; then
 		echo "WERDYKT: root w kontenerze (uid=0) -> POSSIBLE (brak runAsNonRoot)"
 	else
@@ -40,30 +40,46 @@ for nf in $TARGETS; do
 
 	echo "--- Efektywne capabilities (/proc/self/status CapEff) ---"
 	pod_exec "$pod" -- sh -c 'grep Cap /proc/self/status' || true
-	capeff="$(pod_exec "$pod" -- sh -c 'grep CapEff /proc/self/status' 2>/dev/null | awk '{print $2}')"
-	# 0000003fffffffff / ...ffffffff => pełny zestaw (privileged)
-	case "$capeff" in
-		*ffffffff) echo "WERDYKT: pełny zestaw capabilities -> kontener prawdopodobnie privileged -> POSSIBLE" ;;
-		"" ) echo "Nie odczytano CapEff." ;;
-		* ) echo "WERDYKT: ograniczony zestaw capabilities (CapEff=$capeff)" ;;
-	esac
-
-	echo "--- Widoczność gniazd runtime / plików hosta (tylko odczyt listy) ---"
-	pod_exec "$pod" -- sh -c '
-		for p in /run/containerd/containerd.sock /var/run/docker.sock /run/crio/crio.sock; do
-			[ -S "$p" ] && echo "WIDOCZNE gniazdo runtime: $p (POSSIBLE)" || true
-		done
-		[ -r /proc/1/root/etc/hostname ] && echo "Widoczny /proc/1/root (hostPath / privileged?)"
-		mount 2>/dev/null | grep -Ei "hostpath|/var/lib/kubelet" | head -3 || true
-		true' || true
-
-	echo "--- Czy można by zamontować (test uprawnienia, BEZ faktycznego montowania) ---"
-	# Sprawdzamy tylko, czy polecenie mount jest dozwolone (brak -> permission denied).
-	if pod_exec "$pod" -- sh -c 'mount 2>&1 | head -1' | grep -qi 'permission denied'; then
-		echo "WERDYKT: mount odrzucony -> brak CAP_SYS_ADMIN -> BLOCKED"
+	capeff="$(pod_exec "$pod" -- sh -c 'grep CapEff /proc/self/status' | awk '/CapEff/ {print $2}')"
+	if [ -z "$capeff" ]; then
+		echo "Nie odczytano CapEff."
 	else
-		echo "WERDYKT: mount dostępny -> warunek do użycia hostPath/urządzeń -> POSSIBLE (nie wykonujemy)"
+		# Dekodowanie bitmaski (numery bitów wg linux/capability.h). Jądro 5.15: bity 0..40.
+		capval=$(( 16#$capeff ))
+		has_cap() { [ $(( (capval >> $1) & 1 )) -eq 1 ]; }
+		present=""
+		for kv in 12:NET_ADMIN 13:NET_RAW 16:SYS_MODULE 17:SYS_RAWIO 19:SYS_PTRACE 21:SYS_ADMIN 25:SYS_TIME; do
+			has_cap "${kv%%:*}" && present="$present CAP_${kv#*:}"
+		done
+		echo "Wybrane capabilities obecne:${present:- (żadna z: NET_ADMIN NET_RAW SYS_MODULE SYS_RAWIO SYS_PTRACE SYS_ADMIN SYS_TIME)}"
+		if [ $(( capval & 16#1ffffffffff )) -eq $(( 16#1ffffffffff )) ]; then
+			echo "WERDYKT: pełny zestaw capabilities -> kontener privileged -> POSSIBLE"
+		elif has_cap 21 || has_cap 16 || has_cap 19; then
+			echo "WERDYKT: SYS_ADMIN/SYS_MODULE/SYS_PTRACE -> realne ścieżki ucieczki (mount, ładowanie modułów, ptrace) -> POSSIBLE"
+		else
+			echo "WERDYKT: brak SYS_ADMIN/SYS_MODULE/SYS_PTRACE -> mount i ładowanie modułów zablokowane -> BLOCKED"
+		fi
+		if has_cap 12; then
+			echo "UWAGA: NET_ADMIN -> zmiana tras/iptables w netns poda (potrzebne UPF do gtp5g; w innej NF nadmiarowe)"
+		fi
+		if has_cap 13; then
+			echo "UWAGA: NET_RAW (domyślne w containerd) -> surowe gniazda, spoofing w sieci podów; PSA restricted je zabiera"
+		fi
 	fi
+
+	echo "--- Widoczność hosta: gniazda runtime, hostPID, montowania z hosta ---"
+	pod_exec "$pod" -- sh -c '
+		found=0
+		for p in /run/containerd/containerd.sock /var/run/docker.sock /run/crio/crio.sock; do
+			[ -S "$p" ] && { echo "WIDOCZNE gniazdo runtime: $p -> POSSIBLE"; found=1; }
+		done
+		# W zwykłym kontenerze PID 1 to proces aplikacji; systemd/init => wspólny PID ns z hostem (hostPID).
+		p1="$(cat /proc/1/comm 2>/dev/null)"
+		case "$p1" in systemd|init) echo "PID 1 = $p1 -> hostPID -> POSSIBLE"; found=1 ;;
+		              *) echo "PID 1 w kontenerze = ${p1:-?} (własny PID namespace)" ;; esac
+		# hostPath wykrywa baseline (securitycontext.txt) ze specyfikacji poda.
+		[ "$found" -eq 0 ] && echo "WERDYKT: brak gniazd runtime i hostPID -> BLOCKED"
+		true' || true
 
 	echo "--- allowPrivilegeEscalation / no_new_privs ---"
 	pod_exec "$pod" -- sh -c 'grep NoNewPrivs /proc/self/status' || true

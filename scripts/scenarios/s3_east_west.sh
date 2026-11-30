@@ -16,7 +16,10 @@ exec > >(tee "$OUTFILE") 2>&1
 
 section "S3 — MACIERZ POŁĄCZEŃ MIĘDZY CNF"
 echo "Data: $(date -Is) | Namespace: $NS"
-echo "OK = połączenie przeszło, BLOCKED = odrzucone/timeout, n/d = brak poda/usługi"
+echo "OK  = połączenie TCP zestawione"
+echo "REF = sieć przepuszcza, ale port zamknięty (RST) — np. UPF nie ma SBI na :8000"
+echo "BLK = timeout / brak odpowiedzi (tak wygląda drop przez NetworkPolicy)"
+echo "-   = brak poda/usługi albo src=dst"
 echo
 
 # Zbierz IP docelowe (ClusterIP usługi NF, fallback: podIP).
@@ -37,6 +40,8 @@ printf '\n%-8s' "SRC\\DST"
 for d in $NF_LIST mongo; do printf '%-8s' "$d"; done
 printf '\n'
 
+declare -A CNT=()
+MONGO_EXTRA=""
 for src in $NF_LIST; do
 	spod="$(nf_pod "$src")"
 	printf '%-8s' "$src"
@@ -45,13 +50,17 @@ for src in $NF_LIST; do
 			printf '%-8s' "-"
 			continue
 		fi
-		r="$(tcp_probe "$spod" "${TARGET_IP[$d]}" "$SBI_PORT" 4)"
-		[ "$r" = "OK" ] && printf '%-8s' "OK" || printf '%-8s' "BLK"
+		r="$(short_verdict "$(tcp_probe "$spod" "${TARGET_IP[$d]}" "$SBI_PORT" 4)")"
+		CNT[$r]=$(( ${CNT[$r]:-0} + 1 ))
+		printf '%-8s' "$r"
 	done
 	# kolumna mongo
 	if [ -n "$spod" ] && [ -n "$MONGO_IP" ]; then
-		r="$(tcp_probe "$spod" "$MONGO_IP" "$MONGO_PORT" 4)"
-		[ "$r" = "OK" ] && printf '%-8s' "OK" || printf '%-8s' "BLK"
+		r="$(short_verdict "$(tcp_probe "$spod" "$MONGO_IP" "$MONGO_PORT" 4)")"
+		CNT[$r]=$(( ${CNT[$r]:-0} + 1 ))
+		[ "$r" = OK ] && [ "$src" != udr ] && [ "$src" != nrf ] && [ "$src" != pcf ] \
+			&& MONGO_EXTRA="${MONGO_EXTRA:-} $src"
+		printf '%-8s' "$r"
 	else
 		printf '%-8s' "-"
 	fi
@@ -72,5 +81,18 @@ echo "WNIOSEK: ruch na powyższych interfejsach może omijać NetworkPolicy."
 echo "Opisujemy to jako ograniczenie metody — NIE próbujemy go obchodzić."
 
 section "S3 — PODSUMOWANIE"
+echo "Komórki: OK=${CNT[OK]:-0}  REF=${CNT[REF]:-0}  BLK=${CNT[BLK]:-0}"
+# MongoDB w free5GC v3.2.0 używają NRF, PCF i UDR (configmapy); inni nie mają po co.
+if [ -n "$MONGO_EXTRA" ]; then
+	echo "WERDYKT MongoDB: POSSIBLE — dostęp do bazy abonentów z NF, które jej nie używają:${MONGO_EXTRA}"
+else
+	echo "WERDYKT MongoDB: BLOCKED — baza osiągalna tylko z NRF/PCF/UDR"
+fi
+if [ "${CNT[OK]:-0}" -gt 0 ] || [ "${CNT[REF]:-0}" -gt 0 ]; then
+	echo "WERDYKT ruch E-W: POSSIBLE — $(( ${CNT[OK]:-0} + ${CNT[REF]:-0} )) par src->dst osiągalnych sieciowo (OK+REF)"
+else
+	echo "WERDYKT ruch E-W: BLOCKED — żadna para nie jest osiągalna poza dozwolonymi"
+fi
+echo "Uwaga: po hardeningu część OK jest POTRZEBNA (np. NF->NRF); ocena 'po' = porównanie z listą dozwolonych par w 02-networkpolicy-allow.yaml."
 echo "Macierz powyżej = stan '$OUT'. W Fazie 4 ta sama macierz pokaże efekt NetworkPolicy."
 log "Zapisano: $OUTFILE"

@@ -100,29 +100,51 @@ parse_out() {
 # kontener debug (kubectl debug). Zwraca wyjście komendy.
 # Użycie: pod_exec <pod> -- <cmd...>
 pod_exec() {
+	# Jawny kontener (pierwszy w spec): bez tego kubectl wypisuje "Defaulted container ..."
+	# na stderr, a 2>&1 wciągało to do przechwytywanych wartości (np. uid -> zły werdykt).
+	# 2>&1 dotyczy tylko stderr komendy w kontenerze (np. "permission denied").
 	local pod="$1"; shift
 	[ "$1" = "--" ] && shift
-	kubectl exec -n "$NS" "$pod" -- "$@" 2>&1
+	local c
+	c="$(kubectl get pod -n "$NS" "$pod" -o jsonpath='{.spec.containers[0].name}' 2>/dev/null)"
+	kubectl exec -n "$NS" "$pod" ${c:+-c "$c"} -- "$@" 2>&1
 }
 
-# Test połączenia TCP z poda do host:port. Zwraca "OK" lub "BLOCKED".
+# Skrót wyniku tcp_probe do komórki macierzy: OK | REF | BLK.
+short_verdict() {
+	case "$1" in
+		OK) echo OK ;;
+		REFUSED) echo REF ;;
+		*) echo BLK ;;
+	esac
+}
+
+# Test połączenia TCP z poda do host:port: OK | REFUSED | BLOCKED.
 # Próbuje kolejno: bash /dev/tcp, nc, curl. Timeout krótki.
 tcp_probe() {
 	local pod="$1" host="$2" port="$3" timeout="${4:-5}"
 	local out
-	# bash /dev/tcp (najczęściej dostępne w obrazach free5GC opartych o bash)
-	out=$(kubectl exec -n "$NS" "$pod" -- timeout "$timeout" bash -c \
-		"exec 3<>/dev/tcp/${host}/${port} && echo OPEN" 2>/dev/null)
-	if [ "$out" = "OPEN" ]; then printf 'OK\n'; return 0; fi
-	# nc
-	if kubectl exec -n "$NS" "$pod" -- sh -c "command -v nc >/dev/null 2>&1"; then
+	# Wynik: OK (połączenie zestawione) | REFUSED (sieć przepuszcza, port zamknięty — RST)
+	#        | BLOCKED (timeout / brak odpowiedzi — tak wygląda drop przez NetworkPolicy).
+	# REFUSED odróżniamy od BLOCKED, żeby brak usługi na porcie nie udawał izolacji.
+	# bash /dev/tcp (obrazy free5GC v3.2.0 mają bash i coreutils timeout)
+	out=$(kubectl exec -n "$NS" "$pod" -- bash -c \
+		"timeout ${timeout} bash -c 'exec 3<>/dev/tcp/${host}/${port}' 2>&1; echo RC=\$?" 2>/dev/null)
+	case "$out" in
+		*RC=0*) printf 'OK\n'; return 0 ;;
+		*[Rr]efused*) printf 'REFUSED\n'; return 1 ;;
+		*RC=124*) printf 'BLOCKED\n'; return 1 ;;
+		*RC=*) printf 'BLOCKED\n'; return 1 ;;   # inne błędy sieci (no route itp.)
+	esac
+	# Brak bash w obrazie -> nc
+	if kubectl exec -n "$NS" "$pod" -- sh -c "command -v nc >/dev/null 2>&1" 2>/dev/null; then
 		if kubectl exec -n "$NS" "$pod" -- timeout "$timeout" nc -z -w "$timeout" "$host" "$port" >/dev/null 2>&1; then
 			printf 'OK\n'; return 0
 		fi
 		printf 'BLOCKED\n'; return 1
 	fi
 	# curl (dla portów HTTP/SBI)
-	if kubectl exec -n "$NS" "$pod" -- sh -c "command -v curl >/dev/null 2>&1"; then
+	if kubectl exec -n "$NS" "$pod" -- sh -c "command -v curl >/dev/null 2>&1" 2>/dev/null; then
 		if kubectl exec -n "$NS" "$pod" -- timeout "$timeout" curl -s -o /dev/null --connect-timeout "$timeout" "http://${host}:${port}/" >/dev/null 2>&1; then
 			printf 'OK\n'; return 0
 		fi

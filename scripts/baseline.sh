@@ -29,7 +29,8 @@ ok "inventory.txt"
 # 2. Sieć wschód-zachód: macierz AMF -> inne NF (SBI 8000) i -> MongoDB (27017)
 {
 	section "MACIERZ SIECI E-W (źródło AMF)"
-	echo "Legenda: OK = połączenie przeszło, BLOCKED = odrzucone/timeout"
+	echo "Legenda: OK = połączenie zestawione, REFUSED = sieć przepuszcza, port zamknięty (RST),"
+	echo "         BLOCKED = timeout / brak odpowiedzi (drop, np. NetworkPolicy)"
 	echo
 	src_pod="$(nf_pod amf)"
 	if [ -z "$src_pod" ]; then
