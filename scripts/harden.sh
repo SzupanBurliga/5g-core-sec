@@ -76,7 +76,17 @@ restart_user_plane() {
 patch_net() {
 	# Polityki nie zrywają już nawiązanych połączeń (conntrack) — żeby naprawdę przetestować
 	# 02-allow (init wait-*, rejestracja w NRF, Mongo), restartujemy wszystkie NF.
-	kubectl rollout restart deploy -n "$NS" -l app=free5gc >/dev/null && log "  restart wszystkich NF pod nowymi politykami"
+	# Kolejność: najpierw NRF (próba 1, 2026-11-30: restart wszystkiego naraz -> NF zarejestrowały
+	# się w starym NRF, nowy NRF ich nie znał -> "AMF can not select an AUSF by NRF").
+	kubectl rollout restart deploy -n "$NS" -l app=free5gc,nf=nrf >/dev/null
+	kubectl rollout status deploy -n "$NS" -l app=free5gc,nf=nrf --timeout=180s >/dev/null 2>&1 \
+		|| kubectl wait pod -n "$NS" -l nf=nrf --for=condition=Ready --timeout=180s >/dev/null 2>&1
+	sleep 5
+	local d
+	for d in $(kubectl get deploy -n "$NS" -l 'app=free5gc,nf!=nrf' -o name); do
+		kubectl rollout restart -n "$NS" "$d" >/dev/null
+	done
+	log "  restart NF pod nowymi politykami (NRF, potem pozostałe)"
 	sleep 10
 }
 unpatch_net() { patch_net; }
