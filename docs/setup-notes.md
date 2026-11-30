@@ -102,13 +102,35 @@ gNB `Aborted (core dumped)`, UE „Signal lost” → ping przestaje działać. 
   github.com/free5gc/gtp5g i weryfikacja z UPF v3.2.0, albo zgłoszenie człowiekowi.
 - **Secure Boot:** jeśli włączony, niepodpisany gtp5g zostanie odrzucony → człowiek.
 
-## Trade-offy hardeningu (uzupełnij w Fazie 4)
+## Trade-offy hardeningu (Faza 4, 2026-11-30)
 
-- **UPF a PodSecurity restricted:** UPF wymaga NET_ADMIN/gtp5g; namespace trzyma
-  `enforce=baseline`. Jeśli reszta rdzenia ma iść na `restricted`, przenieś UPF
-  do osobnego namespace. _(opisz tu, co faktycznie zrobiłeś)_
-- **Reguła, którą trzeba było poluzować:** _(jeśli harden.sh zatrzymał się na
-  którymś kroku — który plik, co zmieniłeś, dlaczego)_
+Przebieg `scripts/harden.sh` krok po kroku, ping UE po każdym kroku (maks. 3 próby):
+
+| Krok | Próby | Co się zepsuło | Poprawka |
+| --- | --- | --- | --- |
+| net (01+02) | 2 | restart wszystkich NF naraz: NF zarejestrowały się w starym NRF, nowy ich nie znał → `AMF can not select an AUSF by NRF` (nie polityka: AUSF bez błędów, discovery 200) | `harden.sh`: restart NRF najpierw, potem reszta (`restart_nfs_ordered`), po każdym kroku |
+| 03 | 2 | próba 1 to błąd synchronizacji repo w VM (stary harden.sh bez kolejności NRF) | `git pull` + ponowienie (idempotentne) |
+| 04 | 2 | NF jako UID 65534: `/free5gc/log` w obrazie to root:root 755 → logger nie startuje → panic nil pointer, CrashLoop | `emptyDir` (64Mi) na `/free5gc/log` + `fsGroup` w patch_04 |
+| 05 | 2 | `ResourceQuota limits.cpu=8`: przy rolling update (surge) UE `FailedCreate exceeded quota` | quota `limits.cpu=16`, `limits.memory=20Gi`; realny limit dają `requests.*` (3 CPU / 6Gi) + LimitRange |
+
+- **02-allow z realnych par:** generator `scripts/gen-np-allow.py`; macierz z conntrack na węźle
+  podczas restart-ran + rejestracji UE, łańcuchów initContainer `nc -z $DEPENDENCIES` i callbacków SBI.
+  MongoDB tylko z NRF/PCF/UDR/WebUI. WebUI tylko z NodePort (ipBlock bez 10.244.0.0/16), więc
+  przejęty pod nie dosięgnie API z `Token: admin`. Restart NF pod politykami (polityki nie zrywają
+  już nawiązanych połączeń, więc bez restartu test byłby fałszywie pozytywny).
+- **Sondy kubelet (host→pod)** przechodzą mimo default-deny: Calico domyślnie przepuszcza ruch
+  z hosta do lokalnych podów.
+- **UPF a PodSecurity:** dry-run `enforce=baseline` odrzuca UPF (NET_ADMIN, sysctl ip_forward),
+  gNB i oba UE (NET_ADMIN). PSA nie ma wyjątków per pod → w wspólnym namespace tylko
+  `warn/audit=restricted`. securityContext (non-root, drop ALL, seccomp, no-new-privs) nałożony
+  patchem na NF płaszczyzny sterowania; UPF/gNB/UE bez zmian. Docelowo: UPF+UERANSIM do osobnego
+  namespace z `enforce=privileged`, rdzeń z `enforce=restricted`.
+- **initContainery wait-*** nie dostały securityContext (ostrzeżenia PSA restricted) — krótkotrwałe
+  `nc`/`curl`; do zrobienia w manifestach upstream.
+- **UPF egress dowolny** (N6: wyjście UE do internetu przez eth0 poda).
+- **Multus N2/N3/N4** omija NetworkPolicy — ograniczenie, nie obchodzimy.
+- **06 / MongoDB bez auth:** brak Secret do zabezpieczenia; realny efekt 06 to brak RBAC do secrets
+  + `enableServiceLinks=false`. Zalecenie: auth w MongoDB + URI w Secret montowanym jako plik.
 
 ## Łatki testbed-automator (jeśli Ubuntu 24.04)
 

@@ -57,10 +57,15 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       S2: token SA zamontowany we wszystkich 16 podach, ale SA `default` bez uprawnień → 4×403 BLOCKED.
       S3: 73 OK + 8 REF / 81 par, 0 BLK; MongoDB osiągalna z amf smf upf ausf udm nssf (nie używają jej).
       S4: brak obiektów Secret; MongoDB BEZ uwierzytelnienia (URI bez hasła w env i configu) → POSSIBLE.
-- [ ] S5 Trivy — pominięty (brak trivy w VM; skrypt nie instaluje sam)
-- [ ] S6 wyczerpanie zasobów — **po zgodzie człowieka** (`--yes-s6`)
+- [x] S5 Trivy — 2026-11-30 — trivy v0.76.1 (x0_tools, SHA-256): 36 CVE CRITICAL (mongodb 20,
+      ueransim 10, free5gc 6); 1. przebieg dał ERR dla free5gc (przerwane pobieranie) → 3 próby w S5.
+- [x] Extra (results/before/extra/) — 2026-11-30 — kube-bench v0.16.0: 12 FAIL CIS; WebUI
+      `Token: admin` z poda AMF → odczyt K/OPc (zamaskowane) POSSIBLE; RTT UE 35.2 ms, iperf3
+      UL 128.7 / DL 103.6 Mbit/s. Żadne narzędzie nie zostało pominięte.
+- [x] S6 wyczerpanie zasobów (zgoda człowieka) — 2026-11-30 — SMF 90 s, 2 workery + 192 MB:
+      BLOCKED (upstream limit 250m/512Mi przycina; ping 0% strat, max RTT 237 ms; 0 restartów).
 
-**Do poprawy przed Fazą 4 (ustalone na żywym klastrze):**
+**Do poprawy przed Fazą 4 (ustalone na żywym klastrze) — ZROBIONE 2026-11-30 (02 z generatora, 06 opisane, PSA bez enforce):**
 - `02-networkpolicy-allow.yaml`: MongoDB ma etykietę `app.kubernetes.io/name=mongodb` (nie
   `app: mongodb`); bazy używają NRF, PCF i UDR (nie tylko UDR); WebUI ma `nf=webui` (po
   fix_webui_selector), nie `app: webui`. Usługi NF to `<nf>-n<nf>` (np. `nrf-nnrf`).
@@ -69,8 +74,10 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 - UPF: `net.ipv4.ip_forward` (unsafe sysctl) → PSA baseline go odrzuci; wyjątek dla UPF.
 
 ## Faza 4 — Hardening + pomiar po
-- [ ] `scripts/harden.sh` (01→06, ping-check po każdym kroku)
-- [ ] Trade-offy zapisane w `docs/setup-notes.md` (UPF, Multus)
+- [x] `scripts/harden.sh` net(01+02), 03, 04 — 2026-11-30 — ping OK po każdym; próby i poprawki
+      w setup-notes (kolejność restartu NRF, emptyDir na log dla non-root).
+- [ ] 05 (próba 2 w toku: quota pod surge), 06
+- [x] Trade-offy zapisane w `docs/setup-notes.md` (UPF/PSA, Multus, Mongo bez auth, WebUI)
 - [ ] `scripts/run.sh after`
 
 ## Faza 5 — Wyniki
