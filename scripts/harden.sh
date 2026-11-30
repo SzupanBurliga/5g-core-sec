@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
-# Faza 4 — aplikuje manifesty hardeningu 01..06 PO KOLEI. Po każdym kroku
-# sprawdza, czy UE nadal robi pinga; jeśli hardening psuje rdzeń, zatrzymuje się,
-# byś mógł poluzować regułę i opisać trade-off w docs/setup-notes.md.
-# Użycie: scripts/harden.sh [--step NN] [--no-pingcheck]
+# Faza 4 — hardening namespace free5gc, krok po kroku, z ping-checkiem UE po każdym kroku.
+#
+# Krok = manifest(y) z manifests/hardening/ + (opcjonalnie) patch deploymentów, bo część
+# mechanizmów (SA, securityContext, enableServiceLinks) działa dopiero w specyfikacji poda.
+# Po kroku, który zmienia pody: restart płaszczyzny użytkownika (setup.sh restart-ran:
+# UPF -> SMF -> gNB -> UE), potem ping UE przez uesimtun0.
+#
+#   net : 01 default-deny + 02 allow RAZEM (samo 01 z definicji odcina wszystko)
+#   03  : SA per NF + automountServiceAccountToken=false (też SA default) + podpięcie SA
+#   04  : Pod Security labels + securityContext NF płaszczyzny sterowania
+#   05  : LimitRange + ResourceQuota + limity MongoDB
+#   06  : RBAC secrets + enableServiceLinks=false (bez zmiennych MONGODB_* w env)
+#
+# Użycie: scripts/harden.sh [--step net|03|04|05|06] [--from <krok>] [--no-pingcheck]
+# Exit 2 = krok zepsuł łączność (stan zostaje do analizy; cofnięcie: --rollback <krok>).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -10,13 +21,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib.sh"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 HDIR="${REPO_ROOT}/manifests/hardening"
+STEPS=(net 03 04 05 06)
 
-ONLY_STEP=""; PINGCHECK=1
+ONLY=""; FROM=""; PINGCHECK=1; ROLLBACK=""
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--step) ONLY_STEP="$2"; shift 2 ;;
+		--step) ONLY="$2"; shift 2 ;;
+		--from) FROM="$2"; shift 2 ;;
+		--rollback) ROLLBACK="$2"; shift 2 ;;
 		--no-pingcheck) PINGCHECK=0; shift ;;
-		-h|--help) echo "Użycie: $0 [--step NN] [--no-pingcheck]"; exit 0 ;;
+		-h|--help) sed -n '2,18p' "$0"; exit 0 ;;
 		*) shift ;;
 	esac
 done
@@ -24,37 +38,172 @@ done
 need_kubectl
 ns_exists || die "Namespace $NS nie istnieje. Najpierw Faza 1."
 
+# Deploymenty NF free5GC (app=free5gc, z etykietą nf w szablonie): "<deploy> <nf>"
+nf_deployments() {
+	kubectl get deploy -n "$NS" -l app=free5gc \
+		-o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.template.metadata.labels.nf}{"\n"}{end}'
+}
+
+wait_rollouts() {
+	local d
+	for d in $(kubectl get deploy -n "$NS" -o name); do
+		kubectl rollout status -n "$NS" "$d" --timeout=240s >/dev/null 2>&1 || warn "$d: rollout niezakończony"
+	done
+	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=240s >/dev/null 2>&1 || true
+}
+
 ping_ok() {
 	[ "$PINGCHECK" -eq 0 ] && return 0
-	local ue; ue="$(ue_pod)"
-	if [ -z "$ue" ]; then warn "Brak poda UE — pomijam ping-check."; return 0; fi
-	if kubectl exec -n "$NS" "$ue" -- ping -I uesimtun0 -c 2 -W 3 8.8.8.8 >/dev/null 2>&1; then
-		ok "Ping UE OK."
-		return 0
-	fi
+	local ue i
+	for i in 1 2 3; do
+		ue="$(ue_pod)"
+		if [ -n "$ue" ] && kubectl exec -n "$NS" "$ue" -- ping -I uesimtun0 -c 3 -W 3 8.8.8.8 >/dev/null 2>&1; then
+			ok "Ping UE OK (próba $i)."
+			return 0
+		fi
+		sleep 10
+	done
 	warn "Ping UE NIE PRZECHODZI po tym kroku."
 	return 1
 }
 
-apply_step() {
-	local f="$1"
-	section "APPLY $(basename "$f")"
-	kubectl apply -f "$f" || die "apply nie powiodło się: $f"
-	sleep 3
+restart_user_plane() {
+	wait_rollouts
+	"${SCRIPT_DIR}/setup.sh" restart-ran 2>&1 | grep -E '^\S*\[(\+|!|x)\]' || true
+}
+
+# --- patche deploymentów (część kroków) ---
+patch_03() {
+	# Podpięcie SA per NF; token nie jest montowany (automount=false na SA i w podzie).
+	local d nf
+	while read -r d nf; do
+		[ -z "$d" ] || [ -z "$nf" ] && continue
+		kubectl patch deploy -n "$NS" "$d" --type=merge -p \
+			"{\"spec\":{\"template\":{\"spec\":{\"serviceAccountName\":\"sa-${nf}\",\"automountServiceAccountToken\":false}}}}" >/dev/null \
+			&& log "  $d -> sa-${nf}"
+	done < <(nf_deployments)
+	kubectl patch sa -n "$NS" mongodb -p '{"automountServiceAccountToken":false}' >/dev/null 2>&1 || true
+	# gNB/UE (SA default — automount wyłączony w 03-rbac.yaml); restart, żeby token zniknął.
+	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null 2>&1 || true
+}
+
+patch_04() {
+	# securityContext NF płaszczyzny sterowania. UPF wyjątek (NET_ADMIN + sysctl ip_forward).
+	local d nf
+	while read -r d nf; do
+		case "$nf" in upf|"") continue ;; esac
+		kubectl patch deploy -n "$NS" "$d" --type=strategic -p "$(cat <<JSON
+{"spec":{"template":{"spec":{
+  "securityContext":{"runAsNonRoot":true,"runAsUser":65534,"runAsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+  "containers":[{"name":"${nf}","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]
+}}}}
+JSON
+)" >/dev/null && log "  $d: non-root 65534, drop ALL, no-new-privs, seccomp RuntimeDefault"
+	done < <(nf_deployments)
+}
+
+patch_05() {
+	# MongoDB jako jedyny kontener bez requests/limits (S6 / resources.txt).
+	kubectl patch statefulset -n "$NS" mongodb --type=strategic -p \
+		'{"spec":{"template":{"spec":{"containers":[{"name":"mongodb","resources":{"requests":{"cpu":"100m","memory":"256Mi"},"limits":{"cpu":"500m","memory":"1Gi"}}}]}}}}' >/dev/null \
+		&& log "  mongodb: requests 100m/256Mi, limits 500m/1Gi"
+}
+
+patch_06() {
+	# Bez service links: znikają zmienne MONGODB_SERVICE_HOST/..._PORT itd. z env każdego poda.
+	local d
+	for d in $(kubectl get deploy -n "$NS" -o name); do
+		kubectl patch -n "$NS" "$d" --type=merge -p '{"spec":{"template":{"spec":{"enableServiceLinks":false}}}}' >/dev/null
+	done
+	kubectl patch statefulset -n "$NS" mongodb --type=merge -p '{"spec":{"template":{"spec":{"enableServiceLinks":false}}}}' >/dev/null
+	log "  enableServiceLinks=false we wszystkich deploymentach + mongodb"
+}
+
+# --- patche odwrotne (rollback). `rollout undo` się nie nadaje: restart-ran tworzy własne
+# rewizje, więc undo cofnęłoby restart, a nie patch. null w merge/strategic patch usuwa pole.
+unpatch_03() {
+	local d nf
+	while read -r d nf; do
+		[ -z "$d" ] && continue
+		kubectl patch deploy -n "$NS" "$d" --type=merge -p \
+			'{"spec":{"template":{"spec":{"serviceAccountName":null,"serviceAccount":null,"automountServiceAccountToken":null}}}}' >/dev/null
+	done < <(nf_deployments)
+}
+unpatch_04() {
+	local d nf
+	while read -r d nf; do
+		case "$nf" in upf|"") continue ;; esac
+		kubectl patch deploy -n "$NS" "$d" --type=strategic -p \
+			"{\"spec\":{\"template\":{\"spec\":{\"securityContext\":null,\"containers\":[{\"name\":\"${nf}\",\"securityContext\":null}]}}}}" >/dev/null
+	done < <(nf_deployments)
+}
+unpatch_05() {
+	kubectl patch statefulset -n "$NS" mongodb --type=strategic -p \
+		'{"spec":{"template":{"spec":{"containers":[{"name":"mongodb","resources":null}]}}}}' >/dev/null
+}
+unpatch_06() {
+	local d
+	for d in $(kubectl get deploy -n "$NS" -o name) statefulset/mongodb; do
+		kubectl patch -n "$NS" "$d" --type=merge -p '{"spec":{"template":{"spec":{"enableServiceLinks":null}}}}' >/dev/null
+	done
+}
+
+step_files() {
+	case "$1" in
+		net) echo "${HDIR}/01-networkpolicy-default-deny.yaml ${HDIR}/02-networkpolicy-allow.yaml" ;;
+		*)   ls "${HDIR}/${1}"-*.yaml ;;
+	esac
+}
+
+run_step() {
+	local s="$1" f
+	section "KROK $s"
+	for f in $(step_files "$s"); do
+		kubectl apply -f "$f" || die "apply nie powiodło się: $f"
+	done
+	if declare -F "patch_${s}" >/dev/null; then
+		"patch_${s}"
+		restart_user_plane
+	else
+		sleep 5
+	fi
 	if ! ping_ok; then
-		warn "ZATRZYMANIE: hardening '$(basename "$f")' mógł zepsuć rdzeń."
-		warn "Poluzuj regułę w tym pliku i opisz kompromis w docs/setup-notes.md, potem uruchom ponownie."
+		warn "Krok $s zepsuł łączność UE. Stan zostaje do analizy. Cofnięcie: $0 --rollback $s"
 		exit 2
 	fi
 }
 
+rollback_step() {
+	local s="$1" f
+	section "ROLLBACK $s"
+	for f in $(step_files "$s"); do
+		# Namespace z 04 nie usuwamy — zdejmujemy tylko etykiety PSA.
+		if grep -q '^kind: Namespace' "$f"; then
+			kubectl label ns "$NS" pod-security.kubernetes.io/enforce- pod-security.kubernetes.io/enforce-version- \
+				pod-security.kubernetes.io/warn- pod-security.kubernetes.io/audit- >/dev/null 2>&1 || true
+		else
+			kubectl delete -f "$f" --ignore-not-found
+		fi
+	done
+	if declare -F "unpatch_${s}" >/dev/null; then
+		"unpatch_${s}"
+		restart_user_plane
+	fi
+	ping_ok || warn "Po rollbacku ping nadal nie przechodzi."
+}
+
+if [ -n "$ROLLBACK" ]; then rollback_step "$ROLLBACK"; exit 0; fi
+
 log "Hardening -> namespace $NS (ping-check: $PINGCHECK)"
-for f in "${HDIR}"/*.yaml; do
-	n="$(basename "$f" | cut -c1-2)"
-	if [ -n "$ONLY_STEP" ] && [ "$n" != "$ONLY_STEP" ]; then continue; fi
-	apply_step "$f"
+started=0; [ -z "$FROM" ] && started=1
+for s in "${STEPS[@]}"; do
+	[ "$s" = "$FROM" ] && started=1
+	[ "$started" -eq 1 ] || continue
+	if [ -n "$ONLY" ] && [ "$s" != "$ONLY" ]; then continue; fi
+	run_step "$s"
 done
 
 section "STAN KOŃCOWY"
 kubectl get networkpolicy,resourcequota,limitrange,sa -n "$NS" 2>&1
+kubectl get ns "$NS" --show-labels 2>&1
 ok "Hardening zastosowany. Teraz: scripts/run.sh after"

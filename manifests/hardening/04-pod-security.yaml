@@ -8,6 +8,16 @@
 #
 # securityContext per kontener ustaw w manifestach/charcie — wzór w komentarzu
 # na końcu pliku. UPF to udokumentowany wyjątek.
+#
+# WYNIK NA ŻYWYM KLASTRZE (2026-11-30, `kubectl label --dry-run=server ... enforce=baseline`):
+#   free5gc-upf (+1): non-default capabilities, forbidden sysctls   (NET_ADMIN, net.ipv4.ip_forward)
+#   ueransim-gnb (+2 UE): non-default capabilities                   (NET_ADMIN)
+# enforce=baseline odrzuciłby te pody przy ponownym tworzeniu (restart = utrata płaszczyzny danych).
+# PSA nie ma wyjątków per pod, więc w WSPÓLNYM namespace enforce jest niemożliwe.
+# Decyzja: warn+audit=restricted (widoczność), BEZ enforce; realną zmianę dla S1 daje
+# securityContext NF płaszczyzny sterowania (scripts/harden.sh patch_04).
+# Do zrobienia (trade-off w docs/setup-notes.md): UPF + UERANSIM do osobnego namespace
+# (enforce=privileged), a free5gc z enforce=restricted.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -15,8 +25,6 @@ metadata:
   labels:
     app: free5gc
     hardening: "04"
-    pod-security.kubernetes.io/enforce: baseline
-    pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: latest
     pod-security.kubernetes.io/audit: restricted

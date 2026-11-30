@@ -2,8 +2,8 @@
 # tokenu (CNF free5GC nie wołają API k8s). Brak Role/RoleBinding = brak uprawnień
 # do API. Podepnij te SA w manifestach free5gc (1C) albo wartościach chartu (1B).
 #
-# Zastosowanie w podach: ustaw w spec.serviceAccountName odpowiedni SA
-# oraz automountServiceAccountToken: false (tu ustawione na poziomie SA).
+# Podpięcie SA do podów robi scripts/harden.sh (patch_03): serviceAccountName=sa-<nf>,
+# automountServiceAccountToken=false w szablonie poda.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -75,4 +75,23 @@ metadata:
   name: sa-pcf
   namespace: free5gc
   labels: { app: free5gc, hardening: "03" }
+automountServiceAccountToken: false
+---
+# WebUI (nf=webui po fix_webui_selector w setup.sh) — też nie woła API k8s.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sa-webui
+  namespace: free5gc
+  labels: { app: free5gc, hardening: "03" }
+automountServiceAccountToken: false
+---
+# SA "default" (używają go gNB/UE UERANSIM): bez automontowania tokenu.
+# S2 "przed": token zamontowany w 16/16 podach. Pody dostają zmianę po restarcie
+# (harden.sh krok 03 robi patch + restart płaszczyzny użytkownika).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: default
+  namespace: free5gc
 automountServiceAccountToken: false

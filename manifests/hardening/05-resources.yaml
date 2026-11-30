@@ -38,6 +38,6 @@ spec:
     # Suma dla całego namespace — chroni węzeł przed wyczerpaniem.
     requests.cpu: "3"
     requests.memory: "6Gi"
-    limits.cpu: "6"
-    limits.memory: "9Gi"
+    limits.cpu: "8"        # suma limitów ~5 CPU + zapas na rolling update (surge)
+    limits.memory: "12Gi"  # suma limitów ~9Gi (14x512Mi + WebUI 1Gi + MongoDB 1Gi) + surge; przy 9Gi rollout stał
     pods: "40"
