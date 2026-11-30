@@ -73,6 +73,14 @@ restart_user_plane() {
 }
 
 # --- patche deploymentów (część kroków) ---
+patch_net() {
+	# Polityki nie zrywają już nawiązanych połączeń (conntrack) — żeby naprawdę przetestować
+	# 02-allow (init wait-*, rejestracja w NRF, Mongo), restartujemy wszystkie NF.
+	kubectl rollout restart deploy -n "$NS" -l app=free5gc >/dev/null && log "  restart wszystkich NF pod nowymi politykami"
+	sleep 10
+}
+unpatch_net() { patch_net; }
+
 patch_03() {
 	# Podpięcie SA per NF; token nie jest montowany (automount=false na SA i w podzie).
 	local d nf
