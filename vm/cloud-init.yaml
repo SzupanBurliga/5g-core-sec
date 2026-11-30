@@ -20,6 +20,7 @@ packages:
   - mokutil
   - stress-ng
   - asciinema
+  - shellcheck
 
 write_files:
   - path: /etc/modules-load.d/5g.conf
