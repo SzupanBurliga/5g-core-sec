@@ -45,11 +45,28 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       w docs/setup-notes.md. Uwaga: snapshot `faza1-ok` wymaga tej procedury po przywróceniu.
 
 ## Faza 2 — Baseline (przed)
-- [ ] `scripts/run.sh before` (lub sam `baseline.sh results/before`)
+- [x] `scripts/run.sh before` — 2026-11-30 — `results/before/` (baseline: inventory, net-matrix,
+      rbac, secrets, securitycontext, resources). Pierwszy przebieg miał błędy pomiaru (S1 raportował
+      root jako nie-root, fałszywe „mount dostępny”; S3 wyciek stderr, brak werdyktu) — poprawione
+      w 2836ed4, pomiar powtórzony.
 
 ## Faza 3 — Scenariusze (przed)
-- [ ] S1 eskalacja / S2 token SA / S3 sieć / S4 secrets / S5 Trivy
+- [x] S1/S2/S3/S4 — 2026-11-30 — wyniki „przed”:
+      S1: root (uid 0) we wszystkich NF → POSSIBLE; brak SYS_ADMIN/hostPID/gniazd runtime → ucieczka
+          BLOCKED; NET_RAW wszędzie, NET_ADMIN w UPF/gNB/UE.
+      S2: token SA zamontowany we wszystkich 16 podach, ale SA `default` bez uprawnień → 4×403 BLOCKED.
+      S3: 73 OK + 8 REF / 81 par, 0 BLK; MongoDB osiągalna z amf smf upf ausf udm nssf (nie używają jej).
+      S4: brak obiektów Secret; MongoDB BEZ uwierzytelnienia (URI bez hasła w env i configu) → POSSIBLE.
+- [ ] S5 Trivy — pominięty (brak trivy w VM; skrypt nie instaluje sam)
 - [ ] S6 wyczerpanie zasobów — **po zgodzie człowieka** (`--yes-s6`)
+
+**Do poprawy przed Fazą 4 (ustalone na żywym klastrze):**
+- `02-networkpolicy-allow.yaml`: MongoDB ma etykietę `app.kubernetes.io/name=mongodb` (nie
+  `app: mongodb`); bazy używają NRF, PCF i UDR (nie tylko UDR); WebUI ma `nf=webui` (po
+  fix_webui_selector), nie `app: webui`. Usługi NF to `<nf>-n<nf>` (np. `nrf-nnrf`).
+- `06-secrets.yaml`: w namespace nie ma sekretu `mongodb` — MongoDB działa bez auth
+  (ALLOW_EMPTY_PASSWORD). Trzeba zdecydować: włączyć auth w Mongo albo przeformułować 06.
+- UPF: `net.ipv4.ip_forward` (unsafe sysctl) → PSA baseline go odrzuci; wyjątek dla UPF.
 
 ## Faza 4 — Hardening + pomiar po
 - [ ] `scripts/harden.sh` (01→06, ping-check po każdym kroku)

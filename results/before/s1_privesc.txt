@@ -1,0 +1,50 @@
+
+==== S1 — WARUNKI ESKALACJI Z PODA ====
+Data: 2026-11-30T17:18:05+01:00 | Namespace: free5gc
+Cel: wykazać, czy przejęty pod daje warunki do eskalacji na host/klaster.
+Uwaga: to pomiar read-only; nie montujemy hosta ani nie modyfikujemy runtime.
+
+==== NF=amf  pod=free5gc-amf-cfcb7f55-fz9hb ====
+--- Tożsamość (id) ---
+uid=0(root) gid=0(root) groups=0(root)
+--- Czy root (uid=0)? ---
+WERDYKT: root w kontenerze (uid=0) -> POSSIBLE (brak runAsNonRoot)
+--- Efektywne capabilities (/proc/self/status CapEff) ---
+CapInh:	0000000000000000
+CapPrm:	00000000a80425fb
+CapEff:	00000000a80425fb
+CapBnd:	00000000a80425fb
+CapAmb:	0000000000000000
+Wybrane capabilities obecne: CAP_NET_RAW
+WERDYKT: brak SYS_ADMIN/SYS_MODULE/SYS_PTRACE -> mount i ładowanie modułów zablokowane -> BLOCKED
+UWAGA: NET_RAW (domyślne w containerd) -> surowe gniazda, spoofing w sieci podów; PSA restricted je zabiera
+--- Widoczność hosta: gniazda runtime, hostPID, montowania z hosta ---
+PID 1 w kontenerze = amf (własny PID namespace)
+WERDYKT: brak gniazd runtime i hostPID -> BLOCKED
+--- allowPrivilegeEscalation / no_new_privs ---
+NoNewPrivs:	0
+
+==== NF=upf  pod=free5gc-upf-988c8b99f-q7qhn ====
+--- Tożsamość (id) ---
+uid=0(root) gid=0(root) groups=0(root)
+--- Czy root (uid=0)? ---
+WERDYKT: root w kontenerze (uid=0) -> POSSIBLE (brak runAsNonRoot)
+--- Efektywne capabilities (/proc/self/status CapEff) ---
+CapInh:	0000000000000000
+CapPrm:	00000000a80435fb
+CapEff:	00000000a80435fb
+CapBnd:	00000000a80435fb
+CapAmb:	0000000000000000
+Wybrane capabilities obecne: CAP_NET_ADMIN CAP_NET_RAW
+WERDYKT: brak SYS_ADMIN/SYS_MODULE/SYS_PTRACE -> mount i ładowanie modułów zablokowane -> BLOCKED
+UWAGA: NET_ADMIN -> zmiana tras/iptables w netns poda (potrzebne UPF do gtp5g; w innej NF nadmiarowe)
+UWAGA: NET_RAW (domyślne w containerd) -> surowe gniazda, spoofing w sieci podów; PSA restricted je zabiera
+--- Widoczność hosta: gniazda runtime, hostPID, montowania z hosta ---
+PID 1 w kontenerze = wrapper.sh (własny PID namespace)
+WERDYKT: brak gniazd runtime i hostPID -> BLOCKED
+--- allowPrivilegeEscalation / no_new_privs ---
+NoNewPrivs:	0
+
+==== S1 — PODSUMOWANIE ====
+Patrz werdykty POSSIBLE/BLOCKED powyżej. UPF opisujemy jako wymagający wyjątku (gtp5g).
+[*] Zapisano: /home/ubuntu/projekt/results/before/s1_privesc.txt

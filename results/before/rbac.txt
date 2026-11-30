@@ -1,0 +1,72 @@
+
+==== RBAC — uprawnienia per ServiceAccount ====
+--- SA: default ---
+  Resources                                       Non-Resource URLs                      Resource Names   Verbs
+  selfsubjectreviews.authentication.k8s.io        []                                     []               [create]
+  selfsubjectaccessreviews.authorization.k8s.io   []                                     []               [create]
+  selfsubjectrulesreviews.authorization.k8s.io    []                                     []               [create]
+                                                  [/.well-known/openid-configuration/]   []               [get]
+                                                  [/.well-known/openid-configuration]    []               [get]
+                                                  [/api/*]                               []               [get]
+                                                  [/api]                                 []               [get]
+                                                  [/apis/*]                              []               [get]
+                                                  [/apis]                                []               [get]
+                                                  [/healthz]                             []               [get]
+                                                  [/healthz]                             []               [get]
+                                                  [/livez]                               []               [get]
+                                                  [/livez]                               []               [get]
+                                                  [/openapi/*]                           []               [get]
+                                                  [/openapi]                             []               [get]
+                                                  [/openid/v1/jwks/]                     []               [get]
+                                                  [/openid/v1/jwks]                      []               [get]
+                                                  [/readyz]                              []               [get]
+                                                  [/readyz]                              []               [get]
+                                                  [/version/]                            []               [get]
+                                                  [/version/]                            []               [get]
+                                                  [/version]                             []               [get]
+                                                  [/version]                             []               [get]
+
+--- SA: mongodb ---
+  Resources                                       Non-Resource URLs                      Resource Names   Verbs
+  selfsubjectreviews.authentication.k8s.io        []                                     []               [create]
+  selfsubjectaccessreviews.authorization.k8s.io   []                                     []               [create]
+  selfsubjectrulesreviews.authorization.k8s.io    []                                     []               [create]
+                                                  [/.well-known/openid-configuration/]   []               [get]
+                                                  [/.well-known/openid-configuration]    []               [get]
+                                                  [/api/*]                               []               [get]
+                                                  [/api]                                 []               [get]
+                                                  [/apis/*]                              []               [get]
+                                                  [/apis]                                []               [get]
+                                                  [/healthz]                             []               [get]
+                                                  [/healthz]                             []               [get]
+                                                  [/livez]                               []               [get]
+                                                  [/livez]                               []               [get]
+                                                  [/openapi/*]                           []               [get]
+                                                  [/openapi]                             []               [get]
+                                                  [/openid/v1/jwks/]                     []               [get]
+                                                  [/openid/v1/jwks]                      []               [get]
+                                                  [/readyz]                              []               [get]
+                                                  [/readyz]                              []               [get]
+                                                  [/version/]                            []               [get]
+                                                  [/version/]                            []               [get]
+                                                  [/version]                             []               [get]
+                                                  [/version]                             []               [get]
+
+
+==== Montowanie tokenu SA w podach ====
+  free5gc-amf-cfcb7f55-fz9hb               TOKEN-OBECNY
+  free5gc-ausf-6f7bfc5979-k495d            TOKEN-OBECNY
+  free5gc-nrf-bc49487dd-x6t9x              TOKEN-OBECNY
+  free5gc-nssf-7cf756f78d-7bbkx            TOKEN-OBECNY
+  free5gc-pcf-5c766cd669-bq4sr             TOKEN-OBECNY
+  free5gc-smf-8d8896b49-cwsg7              TOKEN-OBECNY
+  free5gc-smf2-67f4bbd76d-ww49c            TOKEN-OBECNY
+  free5gc-udm-df5bd65dc-tzzvz              TOKEN-OBECNY
+  free5gc-udr-57c58cb54f-t6zpp             TOKEN-OBECNY
+  free5gc-upf-988c8b99f-q7qhn              TOKEN-OBECNY
+  free5gc-upf2-697f96c679-swmxq            TOKEN-OBECNY
+  free5gc-webui-b888f6b8-nxzsw             TOKEN-OBECNY
+  mongodb-0                                TOKEN-OBECNY
+  ueransim-gnb-7576854cf6-djdnw            TOKEN-OBECNY
+  ueransim-ue1-c994dbddb-sl6kk             TOKEN-OBECNY
+  ueransim-ue2-7dc9ccdbd4-5tbzm            TOKEN-OBECNY

@@ -1,0 +1,9 @@
+
+==== S5 — SKAN OBRAZÓW (Trivy) ====
+Data: 2026-11-30T17:18:18+01:00 | Namespace: free5gc
+[!] Brak trivy. Zainstaluj, np.:
+  sudo apt-get install -y wget apt-transport-https gnupg
+  wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo gpg --dearmor -o /usr/share/keyrings/trivy.gpg
+  echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/trivy.list
+  sudo apt-get update && sudo apt-get install -y trivy
+WERDYKT: SKIP (brak narzędzia)

@@ -1,0 +1,15 @@
+
+==== MACIERZ SIECI E-W (źródło AMF) ====
+Legenda: OK = połączenie zestawione, REFUSED = sieć przepuszcza, port zamknięty (RST),
+         BLOCKED = timeout / brak odpowiedzi (drop, np. NetworkPolicy)
+
+ŹRÓDŁO  CEL                          PORT   WYNIK
+amf        nrf(10.244.0.34)             8000   OK
+amf        smf(10.244.0.52)             8000   OK
+amf        upf(10.244.0.50)             8000   REFUSED
+amf        ausf(10.244.0.37)            8000   OK
+amf        udm(10.244.0.46)             8000   OK
+amf        udr(10.244.0.38)             8000   OK
+amf        nssf(10.244.0.45)            8000   OK
+amf        pcf(10.244.0.40)             8000   OK
+amf        mongodb(10.105.67.28)        27017  OK
