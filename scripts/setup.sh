@@ -21,6 +21,7 @@ TESTBED_REF="${TESTBED_REF:-628abb8}"
 # Canal = Flannel + Calico policy. Calico 3.28 wspiera k8s 1.27-1.30 (testbed: 1.28).
 CANAL_MANIFEST="${CANAL_MANIFEST:-https://raw.githubusercontent.com/projectcalico/calico/v3.28.2/manifests/canal.yaml}"
 FREE5GC_REPO="https://github.com/niloysh/free5gc-k8s.git"
+MONGO_IMAGE="${MONGO_IMAGE:-docker.io/bitnamilegacy/mongodb:4.4.4}"
 WEBUI_USER="${WEBUI_USER:-admin}"
 WEBUI_PASS="${WEBUI_PASS:-free5gc}"
 
@@ -186,6 +187,17 @@ wait_running() {
 	return 1
 }
 
+apply_k() {
+	# kubectl apply -k z podmianą obrazów, których już nie ma w rejestrze.
+	# docker.io/bitnami/mongodb:4.4.4-debian-10-r0 usunięty z Docker Hub (Bitnami
+	# przeniosło stare tagi do bitnamilegacy w 2025) -> ta sama wersja 4.4.4.
+	local dir="$1" rendered
+	rendered="$(kubectl kustomize "$dir")" || return 1
+	printf '%s\n' "$rendered" \
+		| sed "s#image: docker.io/bitnami/mongodb:4.4.4-debian-10-r0#image: ${MONGO_IMAGE}#" \
+		| kubectl apply -n "$NS" -f -
+}
+
 stage_core() {
 	section "RDZEŃ 5G (free5gc-k8s v3.2.0)"
 	local base="${SRC_DIR}/free5gc-k8s"
@@ -195,7 +207,7 @@ stage_core() {
 	for k in mongodb networks5g free5gc free5gc-webui; do
 		if [ -d "${base}/${k}" ]; then
 			log "kubectl apply -k ${k}"
-			kubectl apply -k "${base}/${k}" -n "$NS" || die "apply -k ${k} nie powiodło się."
+			apply_k "${base}/${k}" || die "apply -k ${k} nie powiodło się."
 		else
 			warn "Brak katalogu ${base}/${k} — pomijam (sprawdź strukturę repo)."
 		fi
@@ -297,7 +309,7 @@ stage_ran() {
 	section "UERANSIM (gNB + UE)"
 	local base="${SRC_DIR}/free5gc-k8s"
 	if [ -d "${base}/ueransim/ueransim-gnb" ]; then
-		kubectl apply -k "${base}/ueransim/ueransim-gnb" -n "$NS" || die "apply gNB nie powiodło się."
+		apply_k "${base}/ueransim/ueransim-gnb" || die "apply gNB nie powiodło się."
 	else
 		warn "Brak ueransim/ueransim-gnb — pomijam."
 	fi
@@ -313,7 +325,7 @@ stage_ran() {
 		sleep 5; tries=$((tries-1))
 	done
 	if [ -d "${base}/ueransim/ueransim-ue" ]; then
-		kubectl apply -k "${base}/ueransim/ueransim-ue" -n "$NS" || die "apply UE nie powiodło się."
+		apply_k "${base}/ueransim/ueransim-ue" || die "apply UE nie powiodło się."
 	else
 		warn "Brak ueransim/ueransim-ue — pomijam."
 	fi
