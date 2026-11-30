@@ -76,7 +76,10 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 ## Faza 4 — Hardening + pomiar po
 - [x] `scripts/harden.sh` net(01+02), 03, 04 — 2026-11-30 — ping OK po każdym; próby i poprawki
       w setup-notes (kolejność restartu NRF, emptyDir na log dla non-root).
-- [ ] 05 (próba 2 w toku: quota pod surge), 06
+- [x] 05 — 2026-11-30 — próba 2 OK (quota limits.* 16/20Gi, requests.cpu 4: surge przy restarcie
+      NF przekraczał quota → FailedCreate; po zmianie quota w trakcie jednorazowo trzeba było
+      ponowić `rollout restart` 5 deploymentów, bo RS controller czekał w backoff).
+- [x] 06 — 2026-11-30 — próba 1 OK: enableServiceLinks=false, 0 zmiennych MONGODB_* w env AMF.
 - [x] Trade-offy zapisane w `docs/setup-notes.md` (UPF/PSA, Multus, Mongo bez auth, WebUI)
 - [ ] `scripts/run.sh after`
 

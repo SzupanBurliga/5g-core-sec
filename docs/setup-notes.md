@@ -111,7 +111,8 @@ Przebieg `scripts/harden.sh` krok po kroku, ping UE po każdym kroku (maks. 3 pr
 | net (01+02) | 2 | restart wszystkich NF naraz: NF zarejestrowały się w starym NRF, nowy ich nie znał → `AMF can not select an AUSF by NRF` (nie polityka: AUSF bez błędów, discovery 200) | `harden.sh`: restart NRF najpierw, potem reszta (`restart_nfs_ordered`), po każdym kroku |
 | 03 | 2 | próba 1 to błąd synchronizacji repo w VM (stary harden.sh bez kolejności NRF) | `git pull` + ponowienie (idempotentne) |
 | 04 | 2 | NF jako UID 65534: `/free5gc/log` w obrazie to root:root 755 → logger nie startuje → panic nil pointer, CrashLoop | `emptyDir` (64Mi) na `/free5gc/log` + `fsGroup` w patch_04 |
-| 05 | 2 | `ResourceQuota limits.cpu=8`: przy rolling update (surge) UE `FailedCreate exceeded quota` | quota `limits.cpu=16`, `limits.memory=20Gi`; realny limit dają `requests.*` (3 CPU / 6Gi) + LimitRange |
+| 05 | 2 | `ResourceQuota limits.cpu=8`, potem `requests.cpu=3`: przy rolling update (surge) `FailedCreate exceeded quota` | quota `limits.cpu=16`, `limits.memory=20Gi`, `requests.cpu=4` (= vCPU węzła), `requests.memory=6Gi` + LimitRange. Po zmianie quota w trakcie ReplicaSet czekał w backoff → jednorazowy `kubectl rollout restart` 5 deploymentów |
+| 06 | 1 | — | enableServiceLinks=false; Role read-mongodb-secret bez obiektu Secret (Mongo bez auth) |
 
 - **02-allow z realnych par:** generator `scripts/gen-np-allow.py`; macierz z conntrack na węźle
   podczas restart-ran + rejestracji UE, łańcuchów initContainer `nc -z $DEPENDENCIES` i callbacków SBI.
