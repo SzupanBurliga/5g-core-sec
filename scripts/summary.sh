@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Faza 5 — buduje tabelę przed/po do results/summary.md na podstawie werdyktów
-# (POSSIBLE/BLOCKED) z plików w results/before i results/after.
+# z plików w results/before i results/after.
+# Werdykt = tylko linie "WERDYKT ..." albo "... -> POSSIBLE|BLOCKED" (legendy się nie liczą).
 # Użycie: scripts/summary.sh
 set -uo pipefail
 
@@ -12,22 +13,21 @@ BEFORE="${REPO_ROOT}/results/before"
 AFTER="${REPO_ROOT}/results/after"
 OUT="${REPO_ROOT}/results/summary.md"
 
-# Zlicz werdykty w pliku: zwraca "P=<n> B=<n>".
+vlines() { grep -E 'WERDYKT|-> (POSSIBLE|BLOCKED)' "$1" 2>/dev/null; }
+
+# "P=<n> B=<n>" z linii werdyktów.
 verdicts() {
-	local f="$1"
+	local f="$1" p b
 	[ -f "$f" ] || { echo "brak"; return; }
-	local p b
-	# grep -c sam wypisuje 0 przy braku dopasowań (exit 1) — "|| echo 0" dawało "0\n0"
-	p="$(grep -ic 'POSSIBLE' "$f" 2>/dev/null)" || true
-	b="$(grep -ic 'BLOCKED' "$f" 2>/dev/null)" || true
+	p="$(vlines "$f" | grep -c 'POSSIBLE')" || true
+	b="$(vlines "$f" | grep -c 'BLOCKED')" || true
 	echo "P=${p} B=${b}"
 }
 
-# Skrót stanu scenariusza do jednego słowa.
 state() {
 	local f="$1"
 	[ -f "$f" ] || { echo "n/d"; return; }
-	if grep -qi 'POSSIBLE' "$f"; then echo "PODATNE"; else echo "OK"; fi
+	if vlines "$f" | grep -q 'POSSIBLE'; then echo "**PODATNE**"; else echo "OK"; fi
 }
 
 row() {
@@ -38,43 +38,84 @@ row() {
 		"$(state "$af")" "$(verdicts "$af")" "$mech" "results/*/${file}"
 }
 
+# Pojedyncza metryka: ekstrakcja z pliku przez sed/awk -> komórka.
+m_s3()    { grep -oE 'OK=[0-9]+ +REF=[0-9]+ +BLK=[0-9]+' "$1/s3_east_west.txt" 2>/dev/null | head -1 | tr -s ' '; }
+m_mongo() { grep -E '^WERDYKT MongoDB' "$1/s3_east_west.txt" 2>/dev/null | sed -e 's/^WERDYKT MongoDB: //' -e 's/ — dostęp do bazy abonentów z NF, które jej nie używają:/: z/' -e 's/ — baza osiągalna tylko z /: tylko /'; }
+m_uid()   { grep -cE 'root w kontenerze \(uid=0\) -> POSSIBLE' "$1/s1_privesc.txt" 2>/dev/null || true; }
+m_rtt()   { grep -E '^ +8\.8\.8\.8' "$1/extra/perf.txt" 2>/dev/null | grep -oE '[0-9]+% packet loss|= [0-9.]+/[0-9.]+' | sed 's/= [0-9.]*\//avg /' | tr '\n' ' '; }
+m_ul()    { grep -oE 'UL \(UE -> serwer\): [0-9.]+ Mbit/s' "$1/extra/perf.txt" 2>/dev/null | grep -oE '[0-9.]+ Mbit/s'; }
+m_dl()    { grep -oE 'DL \(serwer -> UE\): [0-9.]+ Mbit/s' "$1/extra/perf.txt" 2>/dev/null | grep -oE '[0-9.]+ Mbit/s'; }
+m_s6()    { grep -E '^Ping UE w trakcie' "$1/s6_resource_exhaustion.txt" 2>/dev/null | grep -oE '[0-9.]+% packet loss|/[0-9.]+/[0-9.]+/' | awk -F/ 'NF>1{print "max RTT "$3" ms"; next}{print}' | tr '\n' ' '; }
+m_s6r()   { grep -oE 'Restarty podów w ns: [0-9]+ -> [0-9]+; OOMKilled: [a-z]+' "$1/s6_resource_exhaustion.txt" 2>/dev/null | sed 's/Restarty podów w ns: //'; }
+m_kb()    { awk '/checks (PASS|FAIL)/{printf "%s %s ", $1, $3}' "$1/extra/kube-bench-summary.txt" 2>/dev/null; }
+m_cve()   { grep -oE '[0-9]+ CVE CRITICAL' "$1/s5_supply_chain.txt" 2>/dev/null | head -1; }
+m_tok()   { grep -cE '^/var/run/secrets|Token SA OBECNY' "$1/s2_sa_token.txt" 2>/dev/null || true; }
+
+mrow() {
+	local label="$1" fn="$2"
+	printf '| %s | %s | %s |\n' "$label" "$("$fn" "$BEFORE")" "$("$fn" "$AFTER")"
+}
+
 log "Buduję $OUT"
 {
 	echo "# Podsumowanie przed/po — bezpieczeństwo CNF free5GC"
 	echo
-	echo "Wygenerowano: $(date -Is)"
-	echo "Stan 'PODATNE' = wykryto co najmniej jeden werdykt POSSIBLE; 'OK' = brak."
-	echo "W nawiasie liczba werdyktów P=POSSIBLE / B=BLOCKED w pliku dowodowym."
+	echo "Wygenerowano: $(date -Is) przez \`scripts/summary.sh\`."
+	echo "'**PODATNE**' = co najmniej jedna linia werdyktu POSSIBLE; 'OK' = same BLOCKED."
+	echo "W nawiasie liczba linii werdyktów P=POSSIBLE / B=BLOCKED w pliku dowodowym."
 	echo
 	echo "| Scenariusz | Przed | Po | Mechanizm | Plik z dowodem |"
 	echo "| --- | --- | --- | --- | --- |"
-	row "S1 — eskalacja z poda"        "s1_privesc.txt"             "PodSecurity, runAsNonRoot, drop caps (04)"
-	row "S2 — token SA do API"         "s2_sa_token.txt"            "automountServiceAccountToken:false, RBAC (03)"
-	row "S3 — ruch między CNF"         "s3_east_west.txt"           "NetworkPolicy default-deny + allow (01,02)"
-	row "S4 — odczyt secrets"          "s4_secrets.txt"             "secrety jako pliki, RBAC get secrets (06)"
-	row "S5 — łańcuch dostaw"          "s5_supply_chain.txt"        "skan obrazów, aktualizacja (poza k8s)"
-	row "S6 — wyczerpanie zasobów"     "s6_resource_exhaustion.txt" "ResourceQuota + LimitRange (05)"
+	row "S1 — eskalacja z poda"         "s1_privesc.txt"                 "securityContext non-root/drop ALL/seccomp (04)"
+	row "S2 — token SA do API"          "s2_sa_token.txt"                "SA per NF + automountServiceAccountToken:false (03)"
+	row "S3 — ruch między CNF"          "s3_east_west.txt"               "NetworkPolicy default-deny + allow (01,02)"
+	row "S4 — odczyt secrets"           "s4_secrets.txt"                 "enableServiceLinks:false, RBAC secrets (06); Mongo bez auth"
+	row "S5 — łańcuch dostaw"           "s5_supply_chain.txt"            "poza k8s: aktualizacja obrazów / skan w CI"
+	row "S6 — wyczerpanie zasobów"      "s6_resource_exhaustion.txt"     "limity kontenera + LimitRange/ResourceQuota (05)"
+	row "X1 — Trivy CRIT/HIGH"          "extra/trivy.txt"                "poza k8s (obrazy)"
+	row "X2 — kube-bench CIS"           "extra/kube-bench-summary.txt"   "poza zakresem 01-06 (węzeł/control plane)"
+	row "X3 — WebUI 'Token: admin'"     "extra/webui-admin-token.txt"    "NetworkPolicy: WebUI tylko z NodePort (02)"
+	echo
+	echo "## Metryki przed/po"
+	echo
+	echo "| Metryka | Przed | Po |"
+	echo "| --- | --- | --- |"
+	mrow "S1: NF z uid=0 (pody AMF+UPF)"          m_uid
+	mrow "S2: token SA zamontowany w podzie"     m_tok
+	mrow "S3: komórki macierzy E-W"               m_s3
+	mrow "S3: MongoDB z NF, które jej nie używają" m_mongo
+	mrow "S5: unikalne CVE CRITICAL"              m_cve
+	mrow "S6: ping UE w trakcie obciążenia SMF"  m_s6
+	mrow "S6: restarty w ns / OOMKilled"          m_s6r
+	mrow "X2: kube-bench PASS/FAIL"               m_kb
+	mrow "X4: ping UE->8.8.8.8 (20 pakietów)"     m_rtt
+	mrow "X4: iperf3 UL (UE->serwer)"             m_ul
+	mrow "X4: iperf3 DL (serwer->UE)"             m_dl
 	echo
 	echo "## Macierz połączeń S3 (wschód-zachód)"
 	echo
+	echo "OK = połączenie nawiązane, REF = port zamknięty, ale pakiet doszedł (brak izolacji), BLK = zablokowane."
+	echo
 	echo "### Przed"
 	echo '```'
-	if [ -f "${BEFORE}/s3_east_west.txt" ]; then sed -n '/SRC\\DST/,/OGRANICZENIE/p' "${BEFORE}/s3_east_west.txt"; else echo "(brak results/before/s3_east_west.txt)"; fi
+	if [ -f "${BEFORE}/s3_east_west.txt" ]; then sed -n '/SRC\\DST/,/^$/p' "${BEFORE}/s3_east_west.txt"; else echo "(brak results/before/s3_east_west.txt)"; fi
 	echo '```'
 	echo "### Po"
 	echo '```'
-	if [ -f "${AFTER}/s3_east_west.txt" ]; then sed -n '/SRC\\DST/,/OGRANICZENIE/p' "${AFTER}/s3_east_west.txt"; else echo "(brak results/after/s3_east_west.txt)"; fi
+	if [ -f "${AFTER}/s3_east_west.txt" ]; then sed -n '/SRC\\DST/,/^$/p' "${AFTER}/s3_east_west.txt"; else echo "(brak results/after/s3_east_west.txt)"; fi
 	echo '```'
 	echo
-	echo "## Ograniczenia metody"
+	echo "## Ograniczenia i trade-offy"
 	echo
-	echo "- **NetworkPolicy a Multus:** reguły (01,02) obejmują sieć CNI podstawową."
-	echo "  Interfejsy N2/N3/N4 (macvlan/Multus) mogą nie podlegać NetworkPolicy —"
-	echo "  patrz sekcja 'OGRANICZENIE' w \`results/*/s3_east_west.txt\`."
-	echo "- **Wyjątek dla UPF:** UPF wymaga NET_ADMIN/gtp5g, więc nie przechodzi"
-	echo "  poziomu *restricted*. Trzymany na *baseline* lub w osobnym namespace —"
-	echo "  opis w \`docs/setup-notes.md\`."
-	echo "- **S6:** uruchamiany wyłącznie za zgodą człowieka, z limitem czasu."
+	echo "- **NetworkPolicy a Multus:** reguły 01/02 obejmują tylko sieć podów (Canal). N2/N3/N4"
+	echo "  (OVS-CNI przez Multus) nie podlegają NetworkPolicy — sekcja 'OGRANICZENIE' w S3."
+	echo "- **UPF/gNB/UE a Pod Security:** dry-run \`enforce=baseline\` odrzuca UPF (NET_ADMIN, sysctl"
+	echo "  ip_forward), gNB i UE (NET_ADMIN). PSA nie ma wyjątków per pod, więc wspólny namespace ma"
+	echo "  tylko \`warn/audit=restricted\`; securityContext nałożony na NF płaszczyzny sterowania."
+	echo "- **UPF egress dowolny** (N6). **MongoDB bez uwierzytelnienia** (upstream) — 06 nie ma czego"
+	echo "  chronić; zalecenie: auth + Secret jako plik."
+	echo "- **S5/X1/X2** dotyczą obrazów i węzła — hardening namespace'u ich nie zmienia (oczekiwane)."
+	echo "- Szczegóły prób i poprawek: \`docs/setup-notes.md\` (Trade-offy hardeningu)."
 } > "$OUT"
 
 ok "Zapisano: $OUT"
