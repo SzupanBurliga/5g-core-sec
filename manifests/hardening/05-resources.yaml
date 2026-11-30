@@ -36,7 +36,7 @@ metadata:
 spec:
   hard:
     # Suma dla całego namespace — chroni węzeł przed wyczerpaniem.
-    requests.cpu: "3"
+    requests.cpu: "4"      # = vCPU węzła; stan ustalony 1750m, przy restarcie wszystkich NF surge >3 (próba 2: FailedCreate)
     requests.memory: "6Gi"
     limits.cpu: "16"       # suma limitów ~7.75 CPU + 2x na rolling update (restart wszystkich NF naraz); próba 1 z "8": UE FailedCreate exceeded quota
     limits.memory: "20Gi"  # suma limitów ~9Gi + surge 11 NF x 512Mi; realnym limitem są requests.* (3 CPU / 6Gi) + LimitRange
