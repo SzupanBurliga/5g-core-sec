@@ -161,7 +161,7 @@ unpatch_04() {
 	while read -r d nf; do
 		case "$nf" in upf|"") continue ;; esac
 		kubectl patch deploy -n "$NS" "$d" --type=strategic -p \
-			"{\"spec\":{\"template\":{\"spec\":{\"securityContext\":null,\"volumes\":[{\"name\":\"nf-log\",\"$patch\":\"delete\"}],\"containers\":[{\"name\":\"${nf}\",\"securityContext\":null,\"volumeMounts\":[{\"mountPath\":\"/free5gc/log\",\"$patch\":\"delete\"}]}]}}}}" >/dev/null
+			"{\"spec\":{\"template\":{\"spec\":{\"securityContext\":null,\"volumes\":[{\"name\":\"nf-log\",\"\$patch\":\"delete\"}],\"containers\":[{\"name\":\"${nf}\",\"securityContext\":null,\"volumeMounts\":[{\"mountPath\":\"/free5gc/log\",\"\$patch\":\"delete\"}]}]}}}}" >/dev/null
 	done < <(nf_deployments)
 }
 unpatch_05() {
