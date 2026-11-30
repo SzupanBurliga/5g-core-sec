@@ -41,7 +41,14 @@ TOTAL_CRIT=0
 for img in $IMAGES; do
 	safe="$(echo "$img" | tr '/:' '__')"
 	json="${OUT}/trivy/${safe}.json"
-	trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json --output "$json" "$img" 2>/dev/null || {
+	# 3 próby: pierwsze pobranie dużego obrazu z ghcr.io bywa przerywane (2026-11-30: ERR dla free5gc).
+	ok_scan=0
+	for _try in 1 2 3; do
+		trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json --output "$json" "$img" 2>/dev/null \
+			&& { ok_scan=1; break; }
+		sleep 5
+	done
+	[ "$ok_scan" -eq 1 ] || {
 		printf '%-50s %-8s %-10s\n' "$img" "ERR" "ERR"; continue; }
 	high="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="HIGH") | .VulnerabilityID] | unique | length' "$json")"
 	crit="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL") | .VulnerabilityID] | unique | length' "$json")"

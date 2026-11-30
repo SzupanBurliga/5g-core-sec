@@ -1,0 +1,15 @@
+
+==== X4 — WYDAJNOŚĆ UE (RTT + iperf3) (2026-11-30T17:44:27+01:00) ====
+UE pod: ueransim-ue1-778b98547b-pql2h  uesimtun0: 10.1.0.1   serwer iperf3: 10.244.0.87:5201 (ns perf)
+
+--- RTT przez uesimtun0 (20 pakietów) ---
+  8.8.8.8         20 packets transmitted, 20 received, 0% packet loss, time 3815ms rtt min/avg/max/mdev = 31.773/35.220/41.562/2.253 ms 
+  10.244.0.87     20 packets transmitted, 20 received, 0% packet loss, time 3891ms rtt min/avg/max/mdev = 0.480/0.596/0.789/0.084 ms 
+
+--- iperf3 TCP 10s: UL (UE->serwer) i DL (-R) ---
+  UL (UE -> serwer): 128.74 Mbit/s (odebrane), retransmisje: 269
+  DL (serwer -> UE): 103.59 Mbit/s (odebrane), retransmisje: 3929
+
+==== X4 — PODSUMOWANIE ====
+Pomiar odniesienia (nie atak): porównanie przed/po pokazuje koszt hardeningu dla płaszczyzny danych.
+Surowe JSON iperf3: results/before/extra/perf-iperf3-raw.json.txt

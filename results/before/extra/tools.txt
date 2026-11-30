@@ -1,0 +1,7 @@
+
+==== X0 — NARZĘDZIA (2026-11-30T17:35:26+01:00) ====
+[*] Instaluję trivy v0.76.1 (GitHub Releases, weryfikacja SHA-256)
+trivy_0.76.1_Linux-64bit.tar.gz: OK
+[+] trivy: Version: 0.76.1
+[+] iperf3 (VM): iperf 3.9 (cJSON 1.7.13)
+[+] jq: jq-1.6

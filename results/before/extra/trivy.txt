@@ -1,0 +1,24 @@
+
+==== X1 — TRIVY: CVE HIGH/CRITICAL PER OBRAZ (2026-11-30T19:17:20+01:00) ====
+OBRAZ                                           CRIT  HIGH   FIXABLE  OS
+docker.io/bitnamilegacy/mongodb:4.4.4             20   147       152  debian 10.9 (EOSL)
+ghcr.io/niloysh/free5gc:v3.2.0                     6    98       103  ubuntu 20.04 (EOSL)
+ghcr.io/niloysh/ueransim:v3.2.6                   10   426       436  ubuntu 20.04 (EOSL)
+
+==== Top CVE CRITICAL (max 3 na obraz, pakiet -> wersja z poprawką) ====
+--- docker.io/bitnamilegacy/mongodb:4.4.4
+  CVE-2019-8457  libdb5.3 5.3.28+dfsg1-0.5 -> brak poprawki
+  CVE-2021-20231  libgnutls30 3.6.7-4+deb10u6 -> 3.6.7-4+deb10u7
+  CVE-2021-20232  libgnutls30 3.6.7-4+deb10u6 -> 3.6.7-4+deb10u7
+--- ghcr.io/niloysh/free5gc:v3.2.0
+  CVE-2019-25211  github.com/gin-contrib/cors v1.3.1 -> 1.6.0
+  CVE-2022-23806  stdlib v1.14.4 -> 1.16.14, 1.17.7
+  CVE-2023-24538  stdlib v1.14.4 -> 1.19.8, 1.20.3
+--- ghcr.io/niloysh/ueransim:v3.2.6
+  CVE-2021-47103  linux-libc-dev 5.4.0-126.142 -> 5.4.0-139.156
+  CVE-2022-3707  linux-libc-dev 5.4.0-126.142 -> 5.4.0-149.166
+  CVE-2022-48686  linux-libc-dev 5.4.0-126.142 -> 5.4.0-136.153
+
+==== X1 — PODSUMOWANIE ====
+Unikalnych CVE CRITICAL we wszystkich obrazach: 31
+WERDYKT: POSSIBLE (podatne obrazy; mitygacja: aktualizacja obrazów / skan w CI, nie mechanizmy k8s)
