@@ -112,16 +112,20 @@ patch_03() {
 
 patch_04() {
 	# securityContext NF płaszczyzny sterowania. UPF wyjątek (NET_ADMIN + sysctl ip_forward).
+	# /free5gc/log w obrazie należy do root:root 755 -> jako 65534 logger nie startuje i NF
+	# panikuje (nil pointer, próba 1 2026-11-30). Stąd zapisywalny emptyDir na logi.
 	local d nf
 	while read -r d nf; do
 		case "$nf" in upf|"") continue ;; esac
 		kubectl patch deploy -n "$NS" "$d" --type=strategic -p "$(cat <<JSON
 {"spec":{"template":{"spec":{
-  "securityContext":{"runAsNonRoot":true,"runAsUser":65534,"runAsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
-  "containers":[{"name":"${nf}","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}}}]
+  "securityContext":{"runAsNonRoot":true,"runAsUser":65534,"runAsGroup":65534,"fsGroup":65534,"seccompProfile":{"type":"RuntimeDefault"}},
+  "volumes":[{"name":"nf-log","emptyDir":{"sizeLimit":"64Mi"}}],
+  "containers":[{"name":"${nf}","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},
+                 "volumeMounts":[{"name":"nf-log","mountPath":"/free5gc/log"}]}]
 }}}}
 JSON
-)" >/dev/null && log "  $d: non-root 65534, drop ALL, no-new-privs, seccomp RuntimeDefault"
+)" >/dev/null && log "  $d: non-root 65534, drop ALL, no-new-privs, seccomp RuntimeDefault, log->emptyDir"
 	done < <(nf_deployments)
 }
 
@@ -157,7 +161,7 @@ unpatch_04() {
 	while read -r d nf; do
 		case "$nf" in upf|"") continue ;; esac
 		kubectl patch deploy -n "$NS" "$d" --type=strategic -p \
-			"{\"spec\":{\"template\":{\"spec\":{\"securityContext\":null,\"containers\":[{\"name\":\"${nf}\",\"securityContext\":null}]}}}}" >/dev/null
+			"{\"spec\":{\"template\":{\"spec\":{\"securityContext\":null,\"volumes\":[{\"name\":\"nf-log\",\"$patch\":\"delete\"}],\"containers\":[{\"name\":\"${nf}\",\"securityContext\":null,\"volumeMounts\":[{\"mountPath\":\"/free5gc/log\",\"$patch\":\"delete\"}]}]}}}}" >/dev/null
 	done < <(nf_deployments)
 }
 unpatch_05() {
