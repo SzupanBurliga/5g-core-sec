@@ -26,8 +26,7 @@ ns_exists || die "Namespace $NS nie istnieje. Najpierw Faza 1."
 
 ping_ok() {
 	[ "$PINGCHECK" -eq 0 ] && return 0
-	local ue; ue="$(pod_by_selector 'nf=ue')"
-	[ -z "$ue" ] && ue="$(kubectl get pods -n "$NS" --no-headers 2>/dev/null | awk '/ue/ {print $1; exit}')"
+	local ue; ue="$(ue_pod)"
 	if [ -z "$ue" ]; then warn "Brak poda UE — pomijam ping-check."; return 0; fi
 	if kubectl exec -n "$NS" "$ue" -- ping -I uesimtun0 -c 2 -W 3 8.8.8.8 >/dev/null 2>&1; then
 		ok "Ping UE OK."

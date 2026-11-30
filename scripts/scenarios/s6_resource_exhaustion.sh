@@ -81,8 +81,7 @@ MON="${OUT}/s6_timeline.txt"
 MON_PID=$!
 
 # Równoległy pomiar pinga UE (jeśli jest pod UE).
-UE="$(pod_by_selector 'nf=ue')"
-[ -z "$UE" ] && UE="$(kubectl get pods -n "$NS" --no-headers 2>/dev/null | awk '/ue/ {print $1; exit}')"
+UE="$(ue_pod)"
 if [ -n "$UE" ]; then
 	( kubectl exec -n "$NS" "$UE" -- ping -I uesimtun0 -w "$DURATION" 8.8.8.8 \
 		> "${OUT}/s6_ue_ping.txt" 2>&1 || true ) &

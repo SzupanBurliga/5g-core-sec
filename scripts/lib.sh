@@ -55,6 +55,11 @@ pod_by_selector() {
 		-o jsonpath='{.items[0].metadata.name}' 2>/dev/null
 }
 
+# Pod UE (UERANSIM w free5gc-k8s: app=ueransim,component=ue,name=ue1). Nadpisz UE_SELECTOR.
+ue_pod() {
+	pod_by_selector "${UE_SELECTOR:-app=ueransim,component=ue,name=ue1}"
+}
+
 # ClusterIP usługi danej NF (jeśli istnieje usługa o tej nazwie).
 svc_ip() {
 	local svc="$1"

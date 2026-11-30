@@ -213,50 +213,84 @@ stage_subscriber() {
 	local ip; ip="$(node_ip)"
 	[ -n "$ip" ] || die "Nie udało się ustalić IP węzła."
 	local base="http://${ip}:${WEBUI_NODEPORT}"
-	local ue_file="${SRC_DIR}/free5gc-k8s/ueransim/ueransim-ue/ue1/ue1.yaml"
+	local ue_dir="${SRC_DIR}/free5gc-k8s/ueransim/ueransim-ue"
 
-	# IMSI/klucze bierzemy z pliku UE jeśli istnieje; inaczej domyślne v3.2.0.
-	local imsi key opc
-	if [ -f "$ue_file" ]; then
-		imsi="$(grep -E '^\s*supi:' "$ue_file" | head -1 | sed -E 's/.*imsi-([0-9]+).*/\1/')"
-		key="$(grep -E '^\s*key:' "$ue_file" | head -1 | awk '{print $2}' | tr -d '"'"'"'')"
-		opc="$(grep -E '^\s*op:' "$ue_file" | head -1 | awk '{print $2}' | tr -d '"'"'"'')"
-	fi
-	imsi="${imsi:-208930000000003}"
-	key="${key:-8baf473f2f8fd09487cccbd7097c6862}"
-	opc="${opc:-8e27b6af0e692e750f32667a3b14605d}"
+	# WebUI v3.2.0 = free5gc/webconsole v1.1.0: POST /api/login -> {"access_token"},
+	# POST /api/subscriber/:ueId/:servingPlmnId z nagłówkiem "Token". Format ciała
+	# jak w frontend/src/pages/Subscribers/components/SubscriberModal.js (v1.1.0).
+	# Każdy UE z ueransim-ue/ue*/ue*.yaml (PLMN 00101, slice sst1/sd000001, DNN internet).
+	# Parsowanie regexem, nie PyYAML: niecytowane "sd: 000001" YAML czyta jako liczbę.
+	WEBUI_BASE="$base" WEBUI_USER="$WEBUI_USER" WEBUI_PASS="$WEBUI_PASS" python3 - "$ue_dir" <<'PY' || warn "Dodawanie abonentów nie powiodło się — dodaj ręcznie przez WebUI."
+import glob, json, os, re, sys, urllib.request, urllib.error
+base = os.environ["WEBUI_BASE"]
+user, pw = os.environ.get("WEBUI_USER", "admin"), os.environ.get("WEBUI_PASS", "free5gc")
 
-	log "Logowanie do WebUI API: $base"
-	local token
-	token="$(curl -s -X POST "${base}/api/login" \
-		-H 'Content-Type: application/json' \
-		-d "{\"username\":\"${WEBUI_USER}\",\"password\":\"${WEBUI_PASS}\"}" \
-		| sed -E 's/.*"access_token"\s*:\s*"([^"]+)".*/\1/')"
-	if [ -z "$token" ] || [ "$token" = "{" ]; then
-		warn "Nie udało się pobrać tokenu WebUI. Dodaj abonenta ręcznie przez ${base} (${WEBUI_USER}/${WEBUI_PASS})."
-		return 0
-	fi
+def call(method, path, body=None, token=None):
+    req = urllib.request.Request(base + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json", **({"Token": token} if token else {})})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
 
-	# Idempotencja: jeśli abonent istnieje, nie twórz ponownie.
-	if curl -s -H "Token: ${token}" "${base}/api/subscriber/imsi-${imsi}/20893" | grep -q "$imsi"; then
-		ok "Abonent imsi-${imsi} już istnieje."
-		return 0
-	fi
+def field(txt, name):
+    m = re.search(r"^\s*%s:\s*['\"]?([^'\"\s#]+)" % name, txt, re.M)
+    return m.group(1) if m else None
 
-	log "Dodaję abonenta imsi-${imsi} (klucze z ${ue_file:-domyślne})."
-	# Minimalny profil zgodny z API WebUI free5GC v3.2.0.
-	curl -s -X POST "${base}/api/subscriber/imsi-${imsi}/20893" \
-		-H "Token: ${token}" -H 'Content-Type: application/json' \
-		-d "$(subscriber_payload "$imsi" "$key" "$opc")" >/dev/null \
-		&& ok "Abonent dodany." \
-		|| warn "POST abonenta nie powiódł się — dodaj ręcznie w WebUI."
-}
+st, out = call("POST", "/api/login", {"username": user, "password": pw})
+if st != 200:
+    sys.exit("[x] Login WebUI: HTTP %s %s" % (st, out[:200]))
+token = json.loads(out)["access_token"]
 
-subscriber_payload() {
-	local imsi="$1" key="$2" opc="$3"
-	cat <<JSON
-{"plmnID":"20893","ueId":"imsi-${imsi}","authenticationManagement":{"authenticationMethod":"5G_AKA","k":"${key}","opc":"${opc}","op":"","amf":"8000"},"accessAndMobilitySubscriptionData":{"nssai":{"defaultSingleNssais":[{"sst":1,"sd":"010203"}],"singleNssais":[{"sst":1,"sd":"010203"}]},"subscribedUeAmbr":{"downlink":"2 Gbps","uplink":"1 Gbps"}},"sessionManagementSubscriptionData":[{"singleNssai":{"sst":1,"sd":"010203"},"dnnConfigurations":{"internet":{"sscModes":{"defaultSscMode":"SSC_MODE_1","allowedSscModes":["SSC_MODE_2","SSC_MODE_3"]},"5gQosProfile":{"5qi":9,"arp":{"priorityLevel":8,"preemptCap":"","preemptVuln":""},"priorityLevel":8},"sessionAmbr":{"downlink":"1 Gbps","uplink":"1 Gbps"}}}}],"flowRules":[]}
-JSON
+files = sorted(glob.glob(os.path.join(sys.argv[1], "ue*", "ue*.yaml")))
+if not files:
+    sys.exit("[x] Brak plików UE w " + sys.argv[1])
+for f in files:
+    t = open(f).read()
+    imsi = field(t, "supi").replace("imsi-", "")
+    plmn = field(t, "mcc") + field(t, "mnc")
+    key, op, optype = field(t, "key"), field(t, "op"), field(t, "opType")
+    sst = int(re.search(r"sst:\s*(\d+)", t).group(1))
+    sd = re.search(r"sd:\s*['\"]?([0-9A-Fa-f]{6})", t).group(1).lower()
+    dnn = field(t, "apn") or "internet"
+    snssai, skey = {"sst": sst, "sd": sd}, "%02x%s" % (sst, sd)
+    ue = "imsi-" + imsi
+    st, out = call("GET", "/api/subscriber/%s/%s" % (ue, plmn), token=token)
+    if st == 200 and imsi in out:
+        print("[+] Abonent %s (PLMN %s) już istnieje." % (ue, plmn)); continue
+    body = {
+        "plmnID": plmn, "ueId": ue,
+        "AuthenticationSubscription": {
+            "authenticationManagementField": "8000", "authenticationMethod": "5G_AKA",
+            "milenage": {"op": {"encryptionAlgorithm": 0, "encryptionKey": 0,
+                                "opValue": op if optype == "OP" else ""}},
+            "opc": {"encryptionAlgorithm": 0, "encryptionKey": 0,
+                    "opcValue": op if optype != "OP" else ""},
+            "permanentKey": {"encryptionAlgorithm": 0, "encryptionKey": 0, "permanentKeyValue": key},
+            "sequenceNumber": "16f3b3f70fc2"},
+        "AccessAndMobilitySubscriptionData": {
+            "gpsis": ["msisdn-0900000000"],
+            "nssai": {"defaultSingleNssais": [snssai], "singleNssais": []},
+            "subscribedUeAmbr": {"downlink": "2 Gbps", "uplink": "1 Gbps"}},
+        "SessionManagementSubscriptionData": [{
+            "singleNssai": snssai,
+            "dnnConfigurations": {dnn: {
+                "pduSessionTypes": {"defaultSessionType": "IPV4", "allowedSessionTypes": ["IPV4"]},
+                "sscModes": {"defaultSscMode": "SSC_MODE_1", "allowedSscModes": ["SSC_MODE_2", "SSC_MODE_3"]},
+                "5gQosProfile": {"5qi": 9, "arp": {"priorityLevel": 8, "preemptCap": "", "preemptVuln": ""}, "priorityLevel": 8},
+                "sessionAmbr": {"uplink": "200 Mbps", "downlink": "100 Mbps"}}}}],
+        "SmfSelectionSubscriptionData": {"subscribedSnssaiInfos": {skey: {"dnnInfos": [{"dnn": dnn}]}}},
+        "AmPolicyData": {"subscCats": ["free5gc"]},
+        "SmPolicyData": {"smPolicySnssaiData": {skey: {"snssai": snssai, "smPolicyDnnData": {dnn: {"dnn": dnn}}}}},
+        "FlowRules": []}
+    st, out = call("POST", "/api/subscriber/%s/%s" % (ue, plmn), body, token)
+    print(("[+] Dodano" if st in (200, 201) else "[x] HTTP %s przy" % st),
+          "abonenta %s (PLMN %s, slice %s, dnn %s)" % (ue, plmn, skey, dnn))
+    if st not in (200, 201):
+        sys.exit(out[:300])
+PY
 }
 
 stage_ran() {
@@ -289,8 +323,7 @@ stage_ran() {
 stage_verify() {
 	section "WERYFIKACJA"
 	kubectl get pods -n "$NS" -o wide
-	local ue; ue="$(pod_by_selector 'nf=ue')"
-	[ -n "$ue" ] || ue="$(kubectl get pods -n "$NS" --no-headers 2>/dev/null | awk '/ue/ {print $1; exit}')"
+	local ue; ue="$(ue_pod)"
 	if [ -n "$ue" ]; then
 		log "Test E2E: ping z UE (wynik -> results/e2e-ping.txt)"
 		mkdir -p "${REPO_ROOT}/results"
