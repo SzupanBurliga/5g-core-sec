@@ -38,6 +38,6 @@ spec:
     # Suma dla całego namespace — chroni węzeł przed wyczerpaniem.
     requests.cpu: "3"
     requests.memory: "6Gi"
-    limits.cpu: "8"        # suma limitów ~5 CPU + zapas na rolling update (surge)
-    limits.memory: "12Gi"  # suma limitów ~9Gi (14x512Mi + WebUI 1Gi + MongoDB 1Gi) + surge; przy 9Gi rollout stał
+    limits.cpu: "16"       # suma limitów ~7.75 CPU + 2x na rolling update (restart wszystkich NF naraz); próba 1 z "8": UE FailedCreate exceeded quota
+    limits.memory: "20Gi"  # suma limitów ~9Gi + surge 11 NF x 512Mi; realnym limitem są requests.* (3 CPU / 6Gi) + LimitRange
     pods: "40"
