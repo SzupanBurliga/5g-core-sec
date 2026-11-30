@@ -1,0 +1,41 @@
+# Serwer iperf3 do pomiaru wydajności płaszczyzny użytkownika (UE -> gNB -> UPF -> N6 -> serwer).
+# Osobny namespace "perf" — poza free5gc, żeby hardening free5gc nie zmieniał samego serwera;
+# zmiana wyników "po" wynika wtedy wyłącznie z polityk na ścieżce UE/UPF.
+# Obraz: nicolaka/netshoot:v0.14 (2025-06, zawiera iperf3; ten sam obraz jako kontener
+# efemeryczny-klient w podzie UE, bo obraz UERANSIM nie ma iperf3).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: perf
+  labels:
+    app: perf
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iperf3-server
+  namespace: perf
+  labels: { app: iperf3-server }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: iperf3-server }
+  template:
+    metadata:
+      labels: { app: iperf3-server }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: iperf3
+          image: docker.io/nicolaka/netshoot:v0.14
+          command: ["iperf3", "-s", "-p", "5201"]
+          ports:
+            - { containerPort: 5201, protocol: TCP }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65534
+            capabilities: { drop: [ALL] }

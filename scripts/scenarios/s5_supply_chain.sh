@@ -34,16 +34,27 @@ echo "Obrazy w namespace:"
 echo "$IMAGES" | sed 's/^/  /'
 echo
 
+# Liczymy UNIKALNE identyfikatory CVE (jq); wcześniejszy grep '"Severity":"HIGH"' nie
+# trafiał w JSON Trivy (po dwukropku jest spacja) i zawsze dawał 0.
 printf '%-50s %-8s %-10s\n' "OBRAZ" "HIGH" "CRITICAL"
+TOTAL_CRIT=0
 for img in $IMAGES; do
 	safe="$(echo "$img" | tr '/:' '__')"
 	json="${OUT}/trivy/${safe}.json"
-	trivy image --quiet --severity HIGH,CRITICAL --format json --output "$json" "$img" 2>/dev/null || {
+	trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format json --output "$json" "$img" 2>/dev/null || {
 		printf '%-50s %-8s %-10s\n' "$img" "ERR" "ERR"; continue; }
-	high="$(grep -o '"Severity":"HIGH"' "$json" | wc -l)"
-	crit="$(grep -o '"Severity":"CRITICAL"' "$json" | wc -l)"
+	high="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="HIGH") | .VulnerabilityID] | unique | length' "$json")"
+	crit="$(jq '[.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL") | .VulnerabilityID] | unique | length' "$json")"
+	TOTAL_CRIT=$(( TOTAL_CRIT + crit ))
 	printf '%-50s %-8s %-10s\n' "$img" "$high" "$crit"
 done
+echo
+if [ "$TOTAL_CRIT" -gt 0 ]; then
+	echo "WERDYKT: obrazy rdzenia zawierają ${TOTAL_CRIT} CVE CRITICAL -> POSSIBLE"
+else
+	echo "WERDYKT: brak CVE CRITICAL w obrazach -> BLOCKED"
+fi
+echo "Uwaga: hardening k8s (01-06) NIE zmienia obrazów — wynik 'po' będzie taki sam."
 
 section "Porównanie ze starą wersją (opcjonalnie)"
 echo "Jeśli używacie wariantu 1B, przeskanuj też stary tag dla porównania, np.:"

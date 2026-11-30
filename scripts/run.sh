@@ -27,12 +27,21 @@ ns_exists || die "Namespace $NS nie istnieje. Najpierw Faza 1."
 
 log "=== RUN '$PHASE' -> $OUTDIR ==="
 
+section "NARZĘDZIA (x0)"
+"${SCRIPT_DIR}/scenarios/extra/x0_tools.sh" --out "$OUTDIR" || warn "x0 zakończony błędem."
+
 section "BASELINE"
 "${SCRIPT_DIR}/baseline.sh" "$OUTDIR"
 
 for s in s1_privesc s2_sa_token s3_east_west s4_secrets s5_supply_chain; do
 	section "SCENARIUSZ ${s}"
 	"${SCRIPT_DIR}/scenarios/${s}.sh" --out "$OUTDIR" || warn "${s} zakończony błędem (kontynuuję)."
+done
+
+# Dodatkowe pomiary (tylko odczyt) -> <outdir>/extra/. Przed S6, bo S6 może zakłócić rdzeń.
+for x in x1_trivy x2_kube_bench x3_webui_admin x4_perf; do
+	section "EXTRA ${x}"
+	"${SCRIPT_DIR}/scenarios/extra/${x}.sh" --out "$OUTDIR" || warn "${x} zakończony błędem (kontynuuję)."
 done
 
 section "SCENARIUSZ s6_resource_exhaustion"
