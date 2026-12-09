@@ -159,3 +159,58 @@ containerd SystemdCgroup / moduły jądra / wersja k8s w pkgs.k8s.io).
 - 2026-11-30 (Ubuntu 22.04, nie 24.04): łatka CNI Flannel → Canal, opis wyżej
   w "Znane punkty uwagi". Robiona automatycznie przez `setup.sh`, idempotentna
   (znacznik `PATCH 5g-core-sec` w install.sh). testbed-automator przypięty do 628abb8.
+
+## 07/MongoDB auth: dwie awarie znalezione na żywym klastrze (2026-12-09)
+
+Pierwsze wdrożenie hardeningu 07 (uwierzytelnianie MongoDB) na żywym klastrze
+ujawniło dwie niezależne, poważne usterki — obie teraz naprawione w
+`scripts/harden.sh`, opisane tu dla przejrzystości (CLAUDE.md: "coś w tym pliku
+jest sprzeczne z tym, co widzisz w systemie" — to dotyczyło nie CLAUDE.md, ale
+własnych założeń co do działania `kubectl`, więc notatka tutaj):
+
+**A. `kubectl apply/replace -f <manifest.yaml>` na tej konkretnej VM (kubectl
+1.28.15, apiserver 1.28.15, etcd 3.5.15) bywa PRZYJMOWANE bez błędu
+("created"/"configured"/"serverside-applied", exit 0), ale NIE trafia do etcd.**
+Potwierdzone bezpośrednim `etcdctl get` tuż po "sukcesie" — klucz naprawdę nie
+istniał. Reprodukowalne wielokrotnie, z różnymi nazwami configmap (w tym
+zupełnie nowymi, nigdy wcześniej nie użytymi), więc to NIE problem konkretnej
+nazwy/historii obiektu. `kubectl get --raw` (obchodzi watch-cache) dawał ten
+sam wynik; restart apiservera (`kubectl delete pod` i, gdy to nie pomogło,
+`kill` prawdziwego procesu PID na VM) NIE pomógł — awaria przeżyła oba. etcd
+sam był zdrowy przez cały czas (`etcdctl endpoint health`, `endpoint status`:
+brak alarmów, RAFT index = applied index, bez laga). Brak webhooków
+(`kubectl get validating/mutatingwebhookconfigurations` — puste), brak
+błędów w logach apiservera/etcd dla tych zapisów. `kubectl get -o
+jsonpath='{.data.key\.yaml}'` (escaped dot) był RÓWNIE niewiarygodny w tej
+samej sesji: raz zwracał treść, raz puste bez błędu — najpewniej warstwy
+cytowania bash (Bash tool → git-bash/PowerShell → `multipass exec` →
+zdalny `bash -c`) gubiły/duplikowały backslash niedeterministycznie.
+**Przyczyna pozostaje niewyjaśniona** — nie jest to webhook, ResourceQuota,
+alarm etcd (NOSPACE/COMPACT), replika apiservera (jest jedna) ani watch-cache
+(raw/restart nie pomagały). Potraktowane jako cecha tego konkretnego wdrożenia
+na tej VM, nie debugowane głębiej z powodu czasu.
+**Działa niezmiennie:** `kubectl create configmap --from-file=<plik>` (budowa
+obiektu po stronie klienta, nie parsowanie manifestu `-f` przez serwer) +
+dla już-istniejącego obiektu `kubectl delete` → `kubectl create -f
+<dry-run JSON>` (NIGDY `apply`/`replace` na obiekt tej nazwy, który już
+istnieje) + `jq -r '.data[$k]'` do odczytu pola `.data` (NIE jsonpath).
+Potwierdzone wielokrotnie, zero niespójności. `scripts/harden.sh` (`patch_07`/
+`unpatch_07`) używa teraz wyłącznie tej metody.
+
+**B. Connection string Mongo bez `authSource` łączy się jako auth przeciw
+bazie `admin`** (domyślne zachowanie Go mongo-driver, którego używają
+NRF/UDR/PCF), a `free5gc_app` istnieje tylko w bazie `free5gc` → `SCRAM-SHA-1
+AuthenticationFailed` dla każdego żądania. Naprawa: dopisać `/?authSource=
+free5gc` do URI — **slash przed `?` jest wymagany** nawet bez nazwy bazy w
+ścieżce (bez niego: `error parsing uri: must have a / before the query ?`,
+NRF nie wstawał, CrashLoopBackOff). Zweryfikowane bezpośrednio `mongo --eval`
+z tym URI przed wpisaniem do configmap.
+
+Po obu poprawkach: NRF/UDR/PCF rejestrują się poprawnie (HTTP 201 w logach
+NRF), AMF tworzy PDU session, `restart-ran` + ping UE = 0% strat (~35-43 ms).
+Przy restarcie WSZYSTKICH NF na raz (9 deploymentów jednocześnie) na tym
+węźle (4 vCPU) obserwowano wtórny efekt: CPU requests chwilowo ~95-100%,
+CoreDNS i NetworkPolicy-programming (Canal/Felix) stawały się na kilka minut
+niewiarygodne (np. `nc -z amf-namf 8000` z już-stabilnego poda timeoutował) —
+rozwiązanie: restartować deploymenty NF **pojedynczo/w małych grupach**, nie
+wszystkie naraz, zwłaszcza po stanie z podwyższonym zużyciem CPU.
