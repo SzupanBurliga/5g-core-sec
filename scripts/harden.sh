@@ -209,10 +209,13 @@ patch_07() {
 	" || { err "  Nie udało się utworzyć ${app_user} — przerywam 07 (auth NIE włączone)."; return 1; }
 
 	# 2) Włącz --auth w mongod (dopiero teraz — użytkownicy już istnieją w danych, które auth nie resetuje).
+	# NIE przez containers[0].args: to zastępuje CAŁY CMD obrazu (entrypoint.sh dostaje "--auth"
+	# jako $@ do exec -> "exec: --: invalid option", CrashLoopBackOff — stwierdzone 2026-12-09,
+	# poprawione przed ponowną próbą). Bitnami legacy mongodb wspiera MONGODB_EXTRA_FLAGS (env),
+	# dopisywane do linii poleceń mongod przez entrypoint.sh — bezpieczne, nie dotyka CMD/args.
 	kubectl patch statefulset -n "$NS" mongodb --type=json -p \
-		'[{"op":"add","path":"/spec/template/spec/containers/0/args","value":["--auth"]}]' 2>/dev/null \
-		|| kubectl patch statefulset -n "$NS" mongodb --type=merge -p \
-		'{"spec":{"template":{"spec":{"containers":[{"name":"mongodb","args":["--auth"]}]}}}}' >/dev/null
+		'[{"op":"add","path":"/spec/template/spec/containers/0/env/-","value":{"name":"MONGODB_EXTRA_FLAGS","value":"--auth"}}]' >/dev/null \
+		|| { err "  Nie udało się dopisać MONGODB_EXTRA_FLAGS — przerywam 07 (auth NIE włączone)."; return 1; }
 	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null
 	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=180s >/dev/null \
 		|| { warn "  mongodb nie wstał z --auth — rollback."; unpatch_07; return 1; }
@@ -243,8 +246,14 @@ patch_07() {
 
 unpatch_07() {
 	# Zdejmij --auth z mongod (dane w kolekcjach NIE są usuwane) i wróć configmapy do URI bez poświadczeń.
-	kubectl patch statefulset -n "$NS" mongodb --type=json \
-		-p '[{"op":"remove","path":"/spec/template/spec/containers/0/args"}]' >/dev/null 2>&1 || true
+	local idx
+	idx="$(kubectl get statefulset -n "$NS" mongodb \
+		-o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}{"\n"}{end}' \
+		| grep -n '^MONGODB_EXTRA_FLAGS$' | head -1 | cut -d: -f1)"
+	if [ -n "$idx" ]; then
+		kubectl patch statefulset -n "$NS" mongodb --type=json \
+			-p "[{\"op\":\"remove\",\"path\":\"/spec/template/spec/containers/0/env/$((idx-1))\"}]" >/dev/null 2>&1 || true
+	fi
 	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null 2>&1 || true
 	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=180s >/dev/null 2>&1 || true
 	local nf cm key file
