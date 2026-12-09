@@ -7,13 +7,14 @@ dopisuje, co zadziałało, żeby druga osoba poszła szybciej.
 
 | Element | Wartość | Skąd |
 | --- | --- | --- |
-| OS VM | _(np. Ubuntu 22.04)_ | `lsb_release -a` |
-| Jądro | _(np. 5.15.x)_ | `uname -r` |
-| CNI podstawowe | _(Calico? Cilium? Flannel?)_ | `ls /etc/cni/net.d/`, `kubectl get pods -n kube-system` |
+| OS VM | Ubuntu 22.04.5 LTS (stan 2026-12-09; patrz niżej uwaga o 5.15.0-204) | `lsb_release -a` |
+| Jądro | 5.15.0-204-generic | `uname -r` |
+| CNI podstawowe | Canal (Flannel sieć + Calico NetworkPolicy) — patch 5g-core-sec w testbed-automator | `ls /etc/cni/net.d/`, `kubectl get pods -n kube-system` |
 | free5GC | v3.2.0 | niloysh/free5gc-k8s README |
-| gtp5g | _(np. v0.8.2)_ | `bin/install-gtp5g.sh`, `lsmod` |
-| Kubernetes | _(wersja z testbed-automator)_ | `kubectl version` |
-| UERANSIM | _(tag z repo)_ | manifesty ueransim |
+| gtp5g | v0.8.2 (zbudowany pod 5.15.0-203; patrz niżej 5.15.0-204) | `bin/install-gtp5g.sh`, `lsmod` |
+| Kubernetes | 1.28.x (testbed-automator, przypięty commit 628abb8) | `kubectl version` |
+| UERANSIM | v3.2.6 | manifesty ueransim (`image: ghcr.io/niloysh/ueransim:v3.2.6`) |
+| Zasoby VM | 4 vCPU, 11 GiB RAM (`free -h`), dysk patrz `multipass info` | `nproc`, `free -h`, `df -h /` |
 
 ## Decyzje projektowe (kod)
 
