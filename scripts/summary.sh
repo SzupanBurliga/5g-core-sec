@@ -31,11 +31,11 @@ state() {
 }
 
 row() {
-	local label="$1" file="$2" mech="$3"
+	local label="$1" file="$2" mech="$3" impact="${4:-}"
 	local bf="${BEFORE}/${file}" af="${AFTER}/${file}"
-	printf '| %s | %s (%s) | %s (%s) | %s | `%s` |\n' \
+	printf '| %s | %s (%s) | %s (%s) | %s | %s | `%s` |\n' \
 		"$label" "$(state "$bf")" "$(verdicts "$bf")" \
-		"$(state "$af")" "$(verdicts "$af")" "$mech" "results/*/${file}"
+		"$(state "$af")" "$(verdicts "$af")" "$mech" "$impact" "results/*/${file}"
 }
 
 # Pojedyncza metryka: ekstrakcja z pliku przez sed/awk -> komórka.
@@ -50,6 +50,10 @@ m_s6r()   { grep -oE 'Restarty podów w ns: [0-9]+ -> [0-9]+; OOMKilled: [a-z]+'
 m_kb()    { awk '/checks (PASS|FAIL)/{printf "%s %s ", $1, $3}' "$1/extra/kube-bench-summary.txt" 2>/dev/null; }
 m_cve()   { grep -oE '[0-9]+ CVE CRITICAL' "$1/s5_supply_chain.txt" 2>/dev/null | head -1; }
 m_tok()   { grep -cE '^/var/run/secrets|Token SA OBECNY' "$1/s2_sa_token.txt" 2>/dev/null || true; }
+m_s7()    { grep -E '^Rejestracja fałszywego profilu' "$1/s7_nrf_poisoning.txt" 2>/dev/null; }
+m_s8()    { grep -oE 'AUTH_COUNT=[0-9]+' "$1/s8_subscriber_data.txt" 2>/dev/null | head -1; }
+m_s9()    { grep -E '^Ping sesji UE istniejącej' "$1/s9_cp_dos.txt" 2>/dev/null | grep -oE '[0-9.]+% packet loss'; }
+m_s9reg() { grep -E '^Nowa rejestracja UE' "$1/s9_cp_dos.txt" 2>/dev/null | grep -oE 'TAK|NIE|n/d'; }
 
 mrow() {
 	local label="$1" fn="$2"
@@ -64,17 +68,21 @@ log "Buduję $OUT"
 	echo "'**PODATNE**' = co najmniej jedna linia werdyktu POSSIBLE; 'OK' = same BLOCKED."
 	echo "W nawiasie liczba linii werdyktów P=POSSIBLE / B=BLOCKED w pliku dowodowym."
 	echo
-	echo "| Scenariusz | Przed | Po | Mechanizm | Plik z dowodem |"
-	echo "| --- | --- | --- | --- | --- |"
-	row "S1 — eskalacja z poda"         "s1_privesc.txt"                 "securityContext non-root/drop ALL/seccomp (04)"
-	row "S2 — token SA do API"          "s2_sa_token.txt"                "SA per NF + automountServiceAccountToken:false (03)"
-	row "S3 — ruch między CNF"          "s3_east_west.txt"               "NetworkPolicy default-deny + allow (01,02)"
-	row "S4 — odczyt secrets"           "s4_secrets.txt"                 "enableServiceLinks:false, RBAC secrets (06); Mongo bez auth"
-	row "S5 — łańcuch dostaw"           "s5_supply_chain.txt"            "poza k8s: aktualizacja obrazów / skan w CI"
-	row "S6 — wyczerpanie zasobów"      "s6_resource_exhaustion.txt"     "limity kontenera + LimitRange/ResourceQuota (05)"
-	row "X1 — Trivy CRIT/HIGH"          "extra/trivy.txt"                "poza k8s (obrazy)"
-	row "X2 — kube-bench CIS"           "extra/kube-bench-summary.txt"   "poza zakresem 01-06 (węzeł/control plane)"
-	row "X3 — WebUI 'Token: admin'"     "extra/webui-admin-token.txt"    "NetworkPolicy: WebUI tylko z NodePort (02)"
+	echo "| Scenariusz | Przed | Po | Mechanizm | Wpływ na 5GC | Plik z dowodem |"
+	echo "| --- | --- | --- | --- | --- | --- |"
+	row "S1 — eskalacja z poda"         "s1_privesc.txt"                 "securityContext non-root/drop ALL/seccomp (04)" "Przejęty kontener root -> potencjalna ucieczka do hosta/innych CNF na węźle"
+	row "S2 — token SA do API"          "s2_sa_token.txt"                "SA per NF + automountServiceAccountToken:false (03)" "Token SA -> odczyt/zmiana obiektów k8s (pody, secrety) całego rdzenia"
+	row "S3 — ruch między CNF"          "s3_east_west.txt"               "NetworkPolicy default-deny + allow (01,02)" "Przejęta CNF atakuje bezpośrednio inne NF i MongoDB (ruch wschód-zachód)"
+	row "S4 — odczyt secrets"           "s4_secrets.txt"                 "enableServiceLinks:false, RBAC secrets (06); Mongo bez auth" "Wyciek URI/hasła MongoDB -> dostęp do całej bazy abonentów"
+	row "S5 — łańcuch dostaw"           "s5_supply_chain.txt"            "poza k8s: aktualizacja obrazów / skan w CI" "CVE w obrazach NF -> potencjalny RCE w płaszczyźnie sterowania/danych"
+	row "S6 — wyczerpanie zasobów"      "s6_resource_exhaustion.txt"     "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie SMF -> utrata nowych sesji PDU dla całej sieci"
+	row "S7 — zatrucie NRF"             "s7_nrf_poisoning.txt"           "brak w 01-06; poza k8s: OAuth2 NRF (free5GC Config)" "Fałszywy profil NF w discovery -> MITM/DoS logiczny (AMF kieruje ruch SBI do atakującego)"
+	row "S8 — dane abonentów (Mongo)"   "s8_subscriber_data.txt"         "uwierzytelnianie MongoDB + Secret jako plik (07)" "Odczyt K/OPc wszystkich abonentów -> klonowanie tożsamości w sieci"
+	row "S9 — DoS płaszczyzny sterowania (AMF)" "s9_cp_dos.txt"           "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie AMF -> blokada rejestracji/mobilności WSZYSTKICH UE w sieci"
+	row "S10 — Multus N4 a NetworkPolicy" "s10_multus_reach.txt"         "ograniczenie architektoniczne (Multus poza Calico)" "Ruch PFCP (N4) niewidoczny dla NetworkPolicy -> hardening namespace'u nie chroni N2/N3/N4"
+	row "X1 — Trivy CRIT/HIGH"          "extra/trivy.txt"                "poza k8s (obrazy)" "Patrz S5"
+	row "X2 — kube-bench CIS"           "extra/kube-bench-summary.txt"   "poza zakresem 01-06 (węzeł/control plane)" "Słaba konfiguracja control plane -> ryzyko eskalacji poza namespace free5gc"
+	row "X3 — WebUI 'Token: admin'"     "extra/webui-admin-token.txt"    "NetworkPolicy: WebUI tylko z NodePort (02)" "Pełny dostęp administracyjny do danych abonentów bez logowania"
 	echo
 	echo "## Metryki przed/po"
 	echo
@@ -91,6 +99,9 @@ log "Buduję $OUT"
 	mrow "X4: ping UE->8.8.8.8 (20 pakietów)"     m_rtt
 	mrow "X4: iperf3 UL (UE->serwer)"             m_ul
 	mrow "X4: iperf3 DL (serwer->UE)"             m_dl
+	mrow "S8: liczba abonentów widoczna z AMF"    m_s8
+	mrow "S9: ping sesji UE w trakcie DoS AMF"    m_s9
+	mrow "S9: nowa rejestracja UE w trakcie DoS"  m_s9reg
 	echo
 	echo "## Macierz połączeń S3 (wschód-zachód)"
 	echo

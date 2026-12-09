@@ -1,0 +1,59 @@
+# Faza 4 / 07 — uwierzytelnianie MongoDB.
+#
+# Przed 07: MongoDB działa z ALLOW_EMPTY_PASSWORD=yes (bitnami legacy) — każdy pod,
+# który dosięgnie portu 27017 (sieciowo), łączy się z bazą BEZ żadnych danych
+# dostępowych (S4/S8 "przed": POSSIBLE z poda AMF).
+#
+# Po 07:
+#   * MongoDB wymaga auth (--auth), root + dedykowany użytkownik aplikacyjny
+#     "free5gc_app" (uprawnienia TYLKO do bazy "free5gc", nie "admin").
+#   * Dane dostępowe w Secret "mongodb-cred" (wygenerowane losowo przez scripts/harden.sh,
+#     NIE w tym pliku, NIE w repo — committing poświadczeń do git byłoby błędem nawet
+#     w projekcie lab).
+#   * UDR/NRF/PCF (jedyne NF, które per NetworkPolicy 02 łączą się z MongoDB) dostają
+#     URI z poświadczeniami. AMF/SMF/AUSF/... nie mają i nigdy nie miały żadnej
+#     konfiguracji Mongo -> po 07 nie mogą się połączyć, nawet jeśli sieciowo dosięgają
+#     portu (S8 z poda AMF: BLOCKED z powodu auth, niezależnie od NetworkPolicy).
+#
+# TRADE-OFF (opisany też w docs/setup-notes.md): URI z poświadczeniami trafia do
+# ConfigMap NF (udr/nrf/pcf-configmap), NIE do pliku montowanego z Secretu. free5GC
+# czyta statyczny plik YAML (`--config config/<nf>cfg.yaml`) z projected volume
+# (ConfigMap); rozdzielenie URI (plain) od hasła (Secret) wymagałoby initContainera
+# scalającego oba pliki w emptyDir i przepisania volumeMounts na żywym rdzeniu — przy
+# realnym ryzyku trwałego zablokowania rejestracji NF, uznane za nieproporcjonalne na
+# tym etapie projektu. Zamiast tego: URI z poświadczeniami w ConfigMap (nie w `env`
+# poda — S4 dalej sprawdza `env`, to jest BLOCKED już od 06), ograniczone RBAC-em do
+# ConfigMap tak jak Secret (patrz Role poniżej, rozszerzona z 06).
+#
+# Rollback: scripts/harden.sh --rollback 07 (usuwa --auth z mongod, configmapy wracają
+# do URI bez poświadczeń, restart NF). Dane w kolekcjach NIE są usuwane przy włączaniu/
+# wyłączaniu auth — to tylko flaga wymuszania uwierzytelnienia, nie reinicjalizacja bazy.
+---
+# Rola z 06 (read-mongodb-secret) zawężona do konkretnego sekretu "mongodb-cred"
+# (zamiast placeholder-owej nazwy "mongodb" z 06, kiedy żaden Secret jeszcze nie istniał).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: read-mongodb-secret
+  namespace: free5gc
+  labels: { app: free5gc, hardening: "07" }
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+    resourceNames: ["mongodb-cred"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: udr-read-mongodb-secret
+  namespace: free5gc
+  labels: { app: free5gc, hardening: "07" }
+subjects:
+  - kind: ServiceAccount
+    name: sa-udr
+    namespace: free5gc
+roleRef:
+  kind: Role
+  name: read-mongodb-secret
+  apiGroup: rbac.authorization.k8s.io

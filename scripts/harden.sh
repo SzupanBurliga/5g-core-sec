@@ -21,7 +21,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/lib.sh"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 HDIR="${REPO_ROOT}/manifests/hardening"
-STEPS=(net 03 04 05 06)
+STEPS=(net 03 04 05 06 07)
 
 ONLY=""; FROM=""; PINGCHECK=1; ROLLBACK=""
 while [ $# -gt 0 ]; do
@@ -175,6 +175,91 @@ unpatch_06() {
 	done
 }
 
+# --- 07: uwierzytelnianie MongoDB ---------------------------------------------------
+MONGO_NFS="udr nrf pcf"   # jedyne NF z configmapą zawierającą mongodb.url (02-allow: tylko one + webui łączą się z Mongo)
+
+patch_07() {
+	local root_pass app_pass app_user="free5gc_app" root_user="root"
+	if kubectl get secret -n "$NS" mongodb-cred >/dev/null 2>&1; then
+		ok "  Secret mongodb-cred już istnieje — używam istniejących poświadczeń."
+		root_pass="$(kubectl get secret -n "$NS" mongodb-cred -o jsonpath='{.data.root-password}' | base64 -d)"
+		app_pass="$(kubectl get secret -n "$NS" mongodb-cred -o jsonpath='{.data.app-password}' | base64 -d)"
+	else
+		root_pass="$(openssl rand -hex 16)"
+		app_pass="$(openssl rand -hex 16)"
+		kubectl create secret generic mongodb-cred -n "$NS" \
+			--from-literal=root-username="$root_user" --from-literal=root-password="$root_pass" \
+			--from-literal=app-username="$app_user" --from-literal=app-password="$app_pass" >/dev/null
+		log "  Secret mongodb-cred utworzony (poświadczenia losowe, nigdzie w repo)."
+	fi
+
+	# 1) Utwórz użytkowników w Mongo, DOKŁADNIE zanim włączymy --auth (mongod jeszcze bez auth -> createUser działa bez poświadczeń).
+	log "  Tworzę root + ${app_user} w MongoDB (auth jeszcze wyłączone)..."
+	kubectl exec -n "$NS" mongodb-0 -- mongo --quiet admin --eval "
+		if (db.getUser('${root_user}') == null) {
+			db.createUser({user:'${root_user}', pwd:'${root_pass}', roles:[{role:'root', db:'admin'}]});
+			print('root utworzony');
+		} else { print('root już istnieje'); }
+	" || { err "  Nie udało się utworzyć użytkownika root — przerywam 07 (auth NIE włączone)."; return 1; }
+	kubectl exec -n "$NS" mongodb-0 -- mongo --quiet free5gc --eval "
+		if (db.getUser('${app_user}') == null) {
+			db.createUser({user:'${app_user}', pwd:'${app_pass}', roles:[{role:'readWrite', db:'free5gc'}]});
+			print('${app_user} utworzony');
+		} else { print('${app_user} już istnieje'); }
+	" || { err "  Nie udało się utworzyć ${app_user} — przerywam 07 (auth NIE włączone)."; return 1; }
+
+	# 2) Włącz --auth w mongod (dopiero teraz — użytkownicy już istnieją w danych, które auth nie resetuje).
+	kubectl patch statefulset -n "$NS" mongodb --type=json -p \
+		'[{"op":"add","path":"/spec/template/spec/containers/0/args","value":["--auth"]}]' 2>/dev/null \
+		|| kubectl patch statefulset -n "$NS" mongodb --type=merge -p \
+		'{"spec":{"template":{"spec":{"containers":[{"name":"mongodb","args":["--auth"]}]}}}}' >/dev/null
+	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null
+	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=180s >/dev/null \
+		|| { warn "  mongodb nie wstał z --auth — rollback."; unpatch_07; return 1; }
+
+	# 3) Zweryfikuj, że app_user faktycznie się loguje (zanim przełączymy configmapy NF).
+	if ! kubectl exec -n "$NS" mongodb-0 -- mongo --quiet "mongodb://${app_user}:${app_pass}@localhost:27017/free5gc" \
+		--eval "db.getCollectionNames()" >/dev/null 2>&1; then
+		err "  ${app_user} nie może się zalogować po włączeniu --auth — rollback 07."
+		unpatch_07; return 1
+	fi
+	ok "  MongoDB wymaga auth; ${app_user} zweryfikowany."
+
+	# 4) Przełącz configmapy NF (tylko udr/nrf/pcf) na URI z poświadczeniami.
+	local nf cm
+	for nf in $MONGO_NFS; do
+		cm="${nf}-configmap"
+		kubectl get cm -n "$NS" "$cm" >/dev/null 2>&1 || continue
+		local key file
+		key="$(kubectl get cm -n "$NS" "$cm" -o jsonpath='{.data}' | grep -oE '"[a-zA-Z0-9_.-]+cfg\.yaml"' | tr -d '"' | head -1)"
+		[ -z "$key" ] && continue
+		file="$(kubectl get cm -n "$NS" "$cm" -o jsonpath="{.data['${key}']}")"
+		file="$(echo "$file" | sed "s#url: mongodb://mongodb:27017#url: mongodb://${app_user}:${app_pass}@mongodb:27017#")"
+		printf '%s' "$file" | kubectl create configmap "$cm" -n "$NS" --from-file="${key}=/dev/stdin" \
+			--dry-run=client -o json | kubectl apply -f - >/dev/null
+		log "  ${cm}: url -> mongodb://${app_user}:***@mongodb:27017"
+	done
+}
+
+unpatch_07() {
+	# Zdejmij --auth z mongod (dane w kolekcjach NIE są usuwane) i wróć configmapy do URI bez poświadczeń.
+	kubectl patch statefulset -n "$NS" mongodb --type=json \
+		-p '[{"op":"remove","path":"/spec/template/spec/containers/0/args"}]' >/dev/null 2>&1 || true
+	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null 2>&1 || true
+	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=180s >/dev/null 2>&1 || true
+	local nf cm key file
+	for nf in $MONGO_NFS; do
+		cm="${nf}-configmap"
+		kubectl get cm -n "$NS" "$cm" >/dev/null 2>&1 || continue
+		key="$(kubectl get cm -n "$NS" "$cm" -o jsonpath='{.data}' | grep -oE '"[a-zA-Z0-9_.-]+cfg\.yaml"' | tr -d '"' | head -1)"
+		[ -z "$key" ] && continue
+		file="$(kubectl get cm -n "$NS" "$cm" -o jsonpath="{.data['${key}']}")"
+		file="$(echo "$file" | sed -E 's#url: mongodb://[^@]+@mongodb:27017#url: mongodb://mongodb:27017#')"
+		printf '%s' "$file" | kubectl create configmap "$cm" -n "$NS" --from-file="${key}=/dev/stdin" \
+			--dry-run=client -o json | kubectl apply -f - >/dev/null
+	done
+}
+
 step_files() {
 	case "$1" in
 		net) echo "${HDIR}/01-networkpolicy-default-deny.yaml ${HDIR}/02-networkpolicy-allow.yaml" ;;
@@ -189,8 +274,12 @@ run_step() {
 		kubectl apply -f "$f" || die "apply nie powiodło się: $f"
 	done
 	if declare -F "patch_${s}" >/dev/null; then
-		"patch_${s}"
-		restart_user_plane
+		if "patch_${s}"; then
+			restart_user_plane
+		else
+			warn "Krok $s: funkcja patch_${s} zgłosiła błąd (rollback już wykonany wewnątrz, jeśli to 07)."
+			exit 2
+		fi
 	else
 		sleep 5
 	fi

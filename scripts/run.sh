@@ -3,7 +3,8 @@
 # Użycie: scripts/run.sh before|after [--yes-s6]
 #   before : stan domyślny (przed hardeningiem)
 #   after  : po hardeningu (scripts/harden.sh)
-#   --yes-s6 : przekazuje potwierdzenie do S6 (obciążenie zasobów)
+#   --yes-s6 : przekazuje potwierdzenie do S6 (obciążenie zasobów SMF)
+#   --yes-s9 : przekazuje potwierdzenie do S9 (obciążenie zasobów AMF / DoS CP)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,8 +19,11 @@ case "$PHASE" in
 	*) die "Użycie: $0 before|after [--yes-s6]" ;;
 esac
 
-S6_ARGS=()
-for a in "$@"; do [ "$a" = "--yes-s6" ] && S6_ARGS+=(--yes); done
+S6_ARGS=(); S9_ARGS=()
+for a in "$@"; do
+	[ "$a" = "--yes-s6" ] && S6_ARGS+=(--yes)
+	[ "$a" = "--yes-s9" ] && S9_ARGS+=(--yes)
+done
 
 mkdir -p "$OUTDIR"
 need_kubectl
@@ -33,7 +37,7 @@ section "NARZĘDZIA (x0)"
 section "BASELINE"
 "${SCRIPT_DIR}/baseline.sh" "$OUTDIR"
 
-for s in s1_privesc s2_sa_token s3_east_west s4_secrets s5_supply_chain; do
+for s in s1_privesc s2_sa_token s3_east_west s4_secrets s5_supply_chain s7_nrf_poisoning s8_subscriber_data s10_multus_reach; do
 	section "SCENARIUSZ ${s}"
 	"${SCRIPT_DIR}/scenarios/${s}.sh" --out "$OUTDIR" || warn "${s} zakończony błędem (kontynuuję)."
 done
@@ -50,6 +54,14 @@ if [ "${#S6_ARGS[@]}" -gt 0 ]; then
 		|| warn "s6 zakończony błędem."
 else
 	warn "S6 pominięty (wymaga zgody człowieka). Dodaj --yes-s6, by go uruchomić."
+fi
+
+section "SCENARIUSZ s9_cp_dos"
+if [ "${#S9_ARGS[@]}" -gt 0 ]; then
+	"${SCRIPT_DIR}/scenarios/s9_cp_dos.sh" --out "$OUTDIR" "${S9_ARGS[@]}" \
+		|| warn "s9 zakończony błędem."
+else
+	warn "S9 pominięty (wymaga zgody człowieka). Dodaj --yes-s9, by go uruchomić."
 fi
 
 ok "RUN '$PHASE' zakończony. Wyniki w: $OUTDIR"

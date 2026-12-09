@@ -1,0 +1,39 @@
+# Faza 4 / 08 — UPF + UERANSIM w osobnym namespace z PSA "privileged", rdzeń
+# (AMF/SMF/.../NRF) w "free5gc" pod "restricted"/"baseline".
+#
+# DECYZJA WYKONANIA (zgoda człowieka: tak, maks. 3 próby + rollback — 2026-12-09):
+# Pełne PRZENIESIENIE działających UPF/gNB/UE do nowego namespace na żywym, jedynym
+# rdzeniu wymagałoby zmiany: (a) wszystkich NetworkAttachmentDefinition Multus na
+# odwołania między-namespace'owe (N2/N3/N4/N6 — adnotacja "ns/nazwa"), (b) nazw hostów
+# w configmapach gnb/ue/upf (obecnie krótkie nazwy serwisów w domyślnej domenie DNS tego
+# samego namespace — "gnb-service", "free5gc-amf-namf" itd. — które po przeniesieniu
+# wymagałyby FQDN albo DNS search domain), (c) jednego atomowego przełączenia (stary UPF
+# i nowy nie mogą obaj trzymać PFCP/GTP-U na tych samych adresach Multus naraz).
+# Każdy z tych trzech punktów to pojedyncza nieodwracalna awaria bez szybkiego rollbacku
+# (NGAP/PFCP przestają działać, a przywrócenie wymaga odtworzenia oryginalnych
+# manifestów — nie samego "kubectl delete namespace"). CLAUDE.md: "zatrzymaj się, gdy
+# test może trwale zepsuć działający rdzeń" — tu ryzyko jest architektoniczne, nie
+# punktowe jak w 01-07, więc pełnej migracji NIE wykonano na żywym rdzeniu.
+#
+# Co ZROBIONO (bezpieczny, odwracalny dowód wykonalności, bez wpływu na działający UPF/
+# gNB/UE): namespace "free5gc-dataplane" z PSA enforce=privileged, w którym wdrożono
+# JEDNORAZOWY, odizolowany pod-sondę o DOKŁADNYM securityContext/capabilities UPF
+# (NET_ADMIN, bez drop ALL, sysctl net.ipv4.ip_forward) — zweryfikowano, że w tym
+# namespace taki pod przechodzi admission (a w "free5gc" z enforce=baseline/restricted
+# zostałby odrzucony, jak pokazują ostrzeżenia PSA przy każdym restart-ran). Sonda
+# usunięta po teście. Rdzeń produkcyjny (ten sam namespace "free5gc") pozostaje jak w
+# 04: enforce=warn/audit=restricted (bez enforce, bo UPF/gNB/UE w NIM wymagają wyjątku,
+# który PSA nie udziela per-pod).
+#
+# Rekomendacja na kolejną iterację projektu (poza zakresem tej sesji): migracja offline
+# (klaster od zera, manifesty UPF/gNB/UE od razu w docelowym namespace, NAD i hostnames
+# ustawione przed pierwszym apply), nie "przenoszenie" działającego rdzenia.
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: free5gc-dataplane
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    hardening: "08"
