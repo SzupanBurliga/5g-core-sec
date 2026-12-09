@@ -133,6 +133,22 @@ Przebieg `scripts/harden.sh` krok po kroku, ping UE po każdym kroku (maks. 3 pr
 - **06 / MongoDB bez auth:** brak Secret do zabezpieczenia; realny efekt 06 to brak RBAC do secrets
   + `enableServiceLinks=false`. Zalecenie: auth w MongoDB + URI w Secret montowanym jako plik.
 
+## restart-ran: AMF musi być w kolejce restartu (2026-12-09)
+
+Po `multipass stop free5gc && multipass snapshot ... && multipass start free5gc` (IP się
+zmienia → `pin-ip` wymagany) kolejka `UPF -> SMF -> gNB -> UE` z `setup.sh restart-ran`
+nie wystarczała: AMF przeżywał restart UPF/SMF i trzymał w pamięci stary `SmContextRef`
+do już martwej instancji SMF. Nowa rejestracja UE wisiała bez błędu NGAP: UE dostawał
+RRC/NAS OK, ale PDU Session Establishment kończyło się pętlą:
+- UE: `SM forwarding failure for message type[193] with cause[PAYLOAD_NOT_FORWARDED]`
+- SMF: `Cause_REL_DUE_TO_DUPLICATE_SESSION_ID` → `PFCP Session Deletion` →
+  `received unexpected SEID response ... SEID:0, expected: 1` → HTTP 500 na
+  `/nsmf-pdusession/.../modify`, w kółko.
+Naprawa: `kubectl rollout restart deploy/free5gc-amf`, potem ponowić całą kolejkę
+UPF→SMF→gNB→UE. Poprawka trwała w `scripts/setup.sh` (`stage_restart_ran`): AMF jest
+teraz pierwszym krokiem kolejki, nie tylko UPF/SMF/gNB/UE. Zweryfikowane: po poprawce
+`restart-ran` jednym przebiegiem → UE ma `uesimtun0`, ping 0% strat ~35 ms.
+
 ## Łatki testbed-automator (jeśli Ubuntu 24.04)
 
 Skopiuj repo do `~/src/testbed-automator`, zmiany rób tam, opisz każdą tutaj:

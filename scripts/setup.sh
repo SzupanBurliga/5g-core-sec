@@ -480,10 +480,16 @@ stage_ran() {
 
 stage_restart_ran() {
 	# Po restarcie VM / UPF: free5GC v3.2.0 SMF nie odnawia sam asocjacji PFCP z nowym UPF,
-	# a UE trzymają martwe sesje. Kolejność: UPF -> SMF -> gNB -> UE.
-	section "RESTART PŁASZCZYZNY UŻYTKOWNIKA (UPF -> SMF -> gNB -> UE)"
+	# a UE trzymają martwe sesje. Kolejność: AMF -> UPF -> SMF -> gNB -> UE.
+	# AMF MUSI wejść do kolejki restartu: jeśli AMF przeżyje restart UPF/SMF, trzyma w
+	# pamięci stary SmContextRef do poprzedniej (już martwej) instancji SMF. Nowa
+	# rejestracja UE wtedy wisi w pętli "Cause_REL_DUE_TO_DUPLICATE_SESSION_ID" / SMF
+	# "unexpected SEID response" / UE "SM forwarding failure PAYLOAD_NOT_FORWARDED" —
+	# bez błędu na pierwszy rzut oka, ale bez sesji PDU (odtworzone 2026-12-09 po
+	# multipass stop+snapshot+start; napraw: restart AMF, potem ponów całą kolejkę).
+	section "RESTART PŁASZCZYZNY UŻYTKOWNIKA (AMF -> UPF -> SMF -> gNB -> UE)"
 	local step
-	for step in "free5gc-upf free5gc-upf2" "free5gc-smf free5gc-smf2" "ueransim-gnb" "ueransim-ue1 ueransim-ue2"; do
+	for step in "free5gc-amf" "free5gc-upf free5gc-upf2" "free5gc-smf free5gc-smf2" "ueransim-gnb" "ueransim-ue1 ueransim-ue2"; do
 		local d
 		for d in $step; do kubectl rollout restart -n "$NS" "deploy/$d" >/dev/null; done
 		for d in $step; do kubectl rollout status -n "$NS" "deploy/$d" --timeout=180s || warn "$d nie wstał"; done
