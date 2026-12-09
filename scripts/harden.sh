@@ -229,18 +229,55 @@ patch_07() {
 	ok "  MongoDB wymaga auth; ${app_user} zweryfikowany."
 
 	# 4) Przełącz configmapy NF (tylko udr/nrf/pcf) na URI z poświadczeniami.
+	#
+	# UWAGA (stwierdzone na żywym klastrze 2026-12-09, wiele godzin diagnozy):
+	# `kubectl get cm -o jsonpath='{.data.key\.escaped}'` jest TU NIEWIARYGODNE — w tej samej
+	# sesji raz zwraca treść, raz puste bez błędu (zależnie od warstw cytowania bash); NIE używać.
+	# `kubectl apply -f <manifest.yaml>` / `kubectl replace -f <manifest.yaml>` na TYM klastrze
+	# bywa PRZYJMOWANE (exit 0, "created"/"configured"/"serverside-applied") ale NIE trafia do
+	# etcd — potwierdzone bezpośrednim odczytem `etcdctl get` tuż po "sukcesie": klucz naprawdę
+	# nie istnieje. `kubectl get --raw` i apiserver restart NIE pomagają — awaria przeżyła restart
+	# apiservera. DZIAŁA NIEZMIENNIE: `kubectl create configmap --from-file=...` (budowa po stronie
+	# klienta) + `kubectl delete` -> `kubectl create -f <dry-run JSON>` (NIGDY `apply`/`replace` na
+	# już-istniejący obiekt tej nazwy) + `jq` do odczytu/zapisu pola .data (NIE jsonpath). Przyczyna
+	# nieznana (nie webhook, nie ResourceQuota, nie etcd NOSPACE/alarm, nie replika apiservera —
+	# wszystko sprawdzone); potraktowane jako cecha tego wdrożenia kubectl/apiserver 1.28.15 na tej
+	# VM, nie debugowane dalej z powodu czasu. Opisane też w docs/setup-notes.md.
+	#
+	# Format URI z authSource: Go mongo-driver WYMAGA "/" przed "?" nawet bez nazwy bazy w ścieżce
+	# (bez niego: "error parsing uri: must have a / before the query ?"); bez authSource=free5gc
+	# driver domyślnie próbuje auth przeciw bazie "admin", gdzie ${app_user} nie istnieje ->
+	# "AuthenticationFailed" (stwierdzone — NRF/UDR/PCF nie wstawały, SCRAM-SHA-1 failed).
 	local nf cm
 	for nf in $MONGO_NFS; do
 		cm="${nf}-configmap"
 		kubectl get cm -n "$NS" "$cm" >/dev/null 2>&1 || continue
-		local key file
-		key="$(kubectl get cm -n "$NS" "$cm" -o jsonpath='{.data}' | grep -oE '"[a-zA-Z0-9_.-]+cfg\.yaml"' | tr -d '"' | head -1)"
-		[ -z "$key" ] && continue
-		file="$(kubectl get cm -n "$NS" "$cm" -o jsonpath="{.data['${key}']}")"
-		file="$(echo "$file" | sed "s#url: mongodb://mongodb:27017#url: mongodb://${app_user}:${app_pass}@mongodb:27017#")"
-		printf '%s' "$file" | kubectl create configmap "$cm" -n "$NS" --from-file="${key}=/dev/stdin" \
-			--dry-run=client -o json | kubectl apply -f - >/dev/null
-		log "  ${cm}: url -> mongodb://${app_user}:***@mongodb:27017"
+		local key file newfile
+		key="$(kubectl get cm -n "$NS" "$cm" -o json | jq -r '.data | keys[0]')"
+		[ -z "$key" ] || [ "$key" = "null" ] && continue
+		file="$(kubectl get cm -n "$NS" "$cm" -o json | jq -r --arg k "$key" '.data[$k]')"
+		if [ -z "$file" ]; then
+			err "  ${cm}: ekstrakcja zawartości ${key} dała puste — PRZERYWAM 07, configmapa NIE zmieniona."
+			return 1
+		fi
+		# Dwa formaty w free5gc-k8s v3.2.0: "url: ..." (zagnieżdżone pod mongodb:, udr/pcf)
+		# i "MongoDBUrl: ..." (płaskie, nrf) — oba patche no-op, jeśli nie dotyczą danej NF.
+		newfile="$(printf '%s' "$file" | sed \
+			-e "s#url: mongodb://mongodb:27017#url: mongodb://${app_user}:${app_pass}@mongodb:27017/?authSource=free5gc#" \
+			-e "s#MongoDBUrl: mongodb://mongodb:27017#MongoDBUrl: mongodb://${app_user}:${app_pass}@mongodb:27017/?authSource=free5gc#")"
+		if ! echo "$newfile" | grep -q "27017/?authSource=free5gc"; then
+			err "  ${cm}: żaden wzorzec url mongo nie trafił — PRZERYWAM 07, configmapa NIE zmieniona."
+			return 1
+		fi
+		local tmpfile="$(mktemp)"
+		printf '%s' "$newfile" > "$tmpfile"
+		kubectl create configmap "$cm" -n "$NS" --from-file="${key}=${tmpfile}" --dry-run=client -o json > "${tmpfile}.json"
+		rm -f "$tmpfile"
+		kubectl delete cm -n "$NS" "$cm" >/dev/null
+		kubectl create -f "${tmpfile}.json" >/dev/null || { rm -f "${tmpfile}.json"; err "  ${cm}: create po delete nie powiodło się."; return 1; }
+		rm -f "${tmpfile}.json"
+		kubectl label cm -n "$NS" "$cm" app=free5gc "nf=${nf}" >/dev/null
+		log "  ${cm}: url -> mongodb://${app_user}:***@mongodb:27017/?authSource=free5gc"
 	done
 }
 
@@ -256,16 +293,24 @@ unpatch_07() {
 	fi
 	kubectl rollout restart -n "$NS" statefulset/mongodb >/dev/null 2>&1 || true
 	kubectl rollout status -n "$NS" statefulset/mongodb --timeout=180s >/dev/null 2>&1 || true
+	# Ekstrakcja/zapis przez jq + delete+create — NIE jsonpath/apply, patrz komentarz w patch_07.
 	local nf cm key file
 	for nf in $MONGO_NFS; do
 		cm="${nf}-configmap"
 		kubectl get cm -n "$NS" "$cm" >/dev/null 2>&1 || continue
-		key="$(kubectl get cm -n "$NS" "$cm" -o jsonpath='{.data}' | grep -oE '"[a-zA-Z0-9_.-]+cfg\.yaml"' | tr -d '"' | head -1)"
-		[ -z "$key" ] && continue
-		file="$(kubectl get cm -n "$NS" "$cm" -o jsonpath="{.data['${key}']}")"
-		file="$(echo "$file" | sed -E 's#url: mongodb://[^@]+@mongodb:27017#url: mongodb://mongodb:27017#')"
-		printf '%s' "$file" | kubectl create configmap "$cm" -n "$NS" --from-file="${key}=/dev/stdin" \
-			--dry-run=client -o json | kubectl apply -f - >/dev/null
+		key="$(kubectl get cm -n "$NS" "$cm" -o json | jq -r '.data | keys[0]')"
+		[ -z "$key" ] || [ "$key" = "null" ] && continue
+		file="$(kubectl get cm -n "$NS" "$cm" -o json | jq -r --arg k "$key" '.data[$k]')"
+		[ -z "$file" ] && { warn "  ${cm}: ekstrakcja pusta przy rollbacku — pomijam (bez zmian)."; continue; }
+		file="$(printf '%s' "$file" | sed -E 's#(url|MongoDBUrl): mongodb://[^@]+@mongodb:27017(/\?authSource=free5gc)?#\1: mongodb://mongodb:27017#')"
+		local tmpfile="$(mktemp)"
+		printf '%s' "$file" > "$tmpfile"
+		kubectl create configmap "$cm" -n "$NS" --from-file="${key}=${tmpfile}" --dry-run=client -o json > "${tmpfile}.json"
+		rm -f "$tmpfile"
+		kubectl delete cm -n "$NS" "$cm" >/dev/null 2>&1 || true
+		kubectl create -f "${tmpfile}.json" >/dev/null 2>&1 || true
+		rm -f "${tmpfile}.json"
+		kubectl label cm -n "$NS" "$cm" app=free5gc "nf=${nf}" >/dev/null 2>&1 || true
 	done
 }
 
