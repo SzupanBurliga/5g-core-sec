@@ -94,6 +94,18 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
 - [x] `scripts/summary.sh` → `results/summary.md` — 2026-11-30 (patrz Faza 4)
 - [ ] Skrypty demo + komendy asciinema
 
+## Faza 6 — Rozszerzenie (CP attacks, powtórzenia, 07/08)
+- [x] S7-S10, 07 (Mongo auth), stats.py, campaign.sh, threat-model.md — 2026-12-09 (commity 7df4f8e..68fbd7d)
+- [x] Kampania `before` (ping 10x20, iperf3 UL/DL 10x10s, S6 5x90s, S9 5x90s, S1-S5/S7/S8/X3 3x) —
+      2026-12-09 21:50, results/before/runs/ (zacommitowane 2026-12-10, 8fde524)
+- [x] 2026-12-10: awaria hosta — usługa Windows `Multipass` padała zaraz po starcie: próba wznowienia VM z
+      `SavedState.vmrs` kończyła się HCS 0x80048015. Naprawa: zapis stanu przeniesiony do
+      `C:\ProgramData\Multipass\backup-resume-fail\`, `state` w multipassd-vm-instances.json 4->1 (kopia
+      .orig obok), zimny start VM. Po starcie: `setup.sh pin-ip`, `gtp5g`, `restart-ran`, `verify` — 16/16 Running,
+      ping UE 0% strat (RTT 33-47 ms). Klaster w stanie hardening 01-07.
+- [ ] Kampania `after` (uruchomiona 2026-12-10 13:41, log w VM: `~/campaign-after.log`)
+- [ ] Krok 08 (UPF/UERANSIM w osobnym ns), anomalia S6 run1 / max RTT 1.9 s, summary.md + stats, wykresy
+
 ---
 
 ## Notatki / problemy
