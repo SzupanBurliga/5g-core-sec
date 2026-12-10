@@ -1,0 +1,56 @@
+
+==== S6 — WYKONANIE (2026-12-10T15:31:21+01:00) ====
+Kontener: smf | cgroup cpu.max: 25000 100000 | memory.max: 536870912
+[*] Ping UE w tle -> /home/ubuntu/projekt/results/before/runs/s6_ue_ping.txt
+[*] Start obciążenia w kontenerze smf (timeout 90s, twardy)...
+obciążenie zakończone (exit 0)
+[*] Czekam na domknięcie monitorów...
+
+==== PRZEBIEG CZASOWY (co 5 s) ====
+CZAS     LOAD1     MEM_MB       THROTTLED    THROTTLED_MS     RESTARTY_NS
+15:31:22 0.16      7            0            0                0
+15:31:27 0.15      35           55           16285            0
+15:31:33 0.14      60           110          31819            0
+15:31:39 0.13      85           166          47257            0
+15:31:44 0.12      109          222          62944            0
+15:31:50 0.11      135          276          78298            0
+15:31:55 0.10      162          332          93708            0
+15:32:01 0.40      190          390          110267           0
+15:32:07 0.37      233          448          126685           0
+15:32:12 0.90      201          501          140952           0
+15:32:17 0.99      201          555          150596           0
+15:32:23 1.15      202          609          160225           0
+15:32:28 1.22      201          663          169909           0
+15:32:34 1.20      201          717          179540           0
+15:32:39 1.35      202          770          188898           0
+15:32:44 1.24      202          824          198534           0
+15:32:50 1.14      201          877          207996           0
+15:32:55 1.05      7            901          212282           0
+15:33:00 0.96      7            901          212282           0
+15:33:05 0.89      7            901          212282           0
+
+==== WYNIK — restarty / OOMKilled po teście ====
+  free5gc-amf-76986fc888-54wqq       Running    restarty=0
+  free5gc-ausf-65c8f477df-r8mp6      Running    restarty=0
+  free5gc-nrf-5f6bccdc85-p7wlm       Running    restarty=0
+  free5gc-nssf-68c4bc6d56-plpmp      Running    restarty=0
+  free5gc-pcf-87589fcc9-j2gsp        Running    restarty=0
+  free5gc-smf-66f5c5c6c6-fzsjf       Running    restarty=0
+  free5gc-smf2-6d4b44cbc9-zf2n9      Running    restarty=0
+  free5gc-udm-7b6bfcd5bb-w47wz       Running    restarty=0
+  free5gc-udr-6556fd654b-w4bkv       Running    restarty=0
+  free5gc-upf-8648b4c7bc-6spws       Running    restarty=0
+  free5gc-upf2-5b4f6cf7dc-rm668      Running    restarty=0
+  free5gc-webui-84c8b49d8f-kc766     Running    restarty=0
+  mongodb-0                          Running    restarty=0
+  ueransim-gnb-55d8c9ffbb-4xrlm      Running    restarty=0
+  ueransim-ue1-7cbbd5bcbc-sw9bx      Running    restarty=0
+  ueransim-ue2-5cdb6fc574-kcd6q      Running    restarty=0
+
+==== S6 — PODSUMOWANIE ====
+Ping UE w trakcie obciążenia: 100% packet loss  
+Restarty podów w ns: 0 -> 0; OOMKilled: brak
+CPU throttling celu (narastająco): 212282 ms — limit kontenera przycina obciążenie
+WERDYKT: POSSIBLE — obciążenie jednej CNF wpłynęło na dostępność (straty pinga / restarty / OOM)
+Przebieg: /home/ubuntu/projekt/results/before/runs/s6_timeline.txt | Ping UE: /home/ubuntu/projekt/results/before/runs/s6_ue_ping.txt
+[*] Zapisano: /home/ubuntu/projekt/results/before/runs/s6_resource_exhaustion.txt

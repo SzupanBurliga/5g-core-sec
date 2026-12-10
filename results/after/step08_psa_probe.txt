@@ -1,0 +1,10 @@
+
+==== KROK 08 — sonda PSA (2026-12-10T16:02:15+01:00) ====
+  namespace/free5gc-dataplane created
+--- ns=free5gc-dataplane PSA enforce=privileged
+  admission (server dry-run): pod/upf-psa-probe created (server dry run)
+  WERDYKT free5gc-dataplane: pod o profilu UPF PRZYJĘTY przez admission -> POSSIBLE
+--- ns=free5gc-probe-baseline PSA enforce=baseline
+  admission (server dry-run): Error from server (Forbidden): error when creating "STDIN": pods "upf-psa-probe" is forbidden: violates PodSecurity "baseline:latest": non-default capabilities (container "p" must not include "NET_ADMIN" in securityContext.capabilities.add), forbidden sysctls (net.ipv4.ip_forward)
+  WERDYKT free5gc-probe-baseline: pod o profilu UPF ODRZUCONY przez PSA -> BLOCKED
+--- ns free5gc-dataplane zostaje (pusty, enforce=privileged) jako docelowe miejsce dla UPF/gNB/UE; rdzeń w 'free5gc' bez zmian.

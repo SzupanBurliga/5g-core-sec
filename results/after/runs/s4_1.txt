@@ -1,0 +1,36 @@
+
+==== S4 — ODCZYT SEKRETÓW Z PRZEJĘTEGO PODA ====
+Data: 2026-12-10T14:23:19+01:00 | Namespace: free5gc
+Wszystkie wartości maskowane (***MASKED***). Werdykt: POSSIBLE/BLOCKED.
+Pod źródłowy: free5gc-udr-6bb57796f5-q2cz4
+
+==== 1) Zmienne środowiskowe (filtr sekretów, maskowane) ====
+  DB_URI=mongodb://mongodb/free5gc
+WERDYKT: dane wrażliwe widoczne w env -> POSSIBLE (zalecenie: montuj jako pliki)
+
+==== 2) Pliki konfiguracyjne free5GC (szukam URI/hasła MongoDB, maskowane) ====
+Pliki z potencjalnymi sekretami:
+  /free5gc/config/udrcfg.yaml
+  /free5gc/config/..data/udrcfg.yaml
+  /free5gc/config/..2026_12_10_12_37_57.653852832/udrcfg.yaml
+--- Fragmenty (maskowane) ---
+  [/free5gc/config/udrcfg.yaml]   mongodb:
+  [/free5gc/config/udrcfg.yaml]     name: free5gc # Database name in MongoDB
+  [/free5gc/config/udrcfg.yaml]     url: mongodb://free5gc_app:***MASKED***@mongodb:27017/?authSource=free5gc # URL of MongoDB
+  [/free5gc/config/udrcfg.yaml]   nrfUri: http://nrf-nnrf:8000 # a valid URI of NRF
+  [/free5gc/config/..data/udrcfg.yaml]   mongodb:
+  [/free5gc/config/..data/udrcfg.yaml]     name: free5gc # Database name in MongoDB
+  [/free5gc/config/..data/udrcfg.yaml]     url: mongodb://free5gc_app:***MASKED***@mongodb:27017/?authSource=free5gc # URL of MongoDB
+  [/free5gc/config/..data/udrcfg.yaml]   nrfUri: http://nrf-nnrf:8000 # a valid URI of NRF
+  [/free5gc/config/..2026_12_10_12_37_57.653852832/udrcfg.yaml]   mongodb:
+  [/free5gc/config/..2026_12_10_12_37_57.653852832/udrcfg.yaml]     name: free5gc # Database name in MongoDB
+  [/free5gc/config/..2026_12_10_12_37_57.653852832/udrcfg.yaml]     url: mongodb://free5gc_app:***MASKED***@mongodb:27017/?authSource=free5gc # URL of MongoDB
+  [/free5gc/config/..2026_12_10_12_37_57.653852832/udrcfg.yaml]   nrfUri: http://nrf-nnrf:8000 # a valid URI of NRF
+WERDYKT: URI/hasło MongoDB czytelne z poda -> POSSIBLE
+
+==== 3) get secret przez API (zależne od S2 / RBAC) ====
+Brak tokenu SA w podzie -> BLOCKED (nie da się pytać API).
+
+==== S4 — PODSUMOWANIE ====
+Patrz werdykty. Hardening: secrety jako pliki + RBAC ograniczający get secrets.
+[*] Zapisano: /tmp/tmp.lZwYV0jYJF/s4_secrets.txt

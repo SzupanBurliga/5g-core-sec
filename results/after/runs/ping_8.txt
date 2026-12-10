@@ -1,0 +1,24 @@
+PING 8.8.8.8 (8.8.8.8) from 10.1.0.1 uesimtun0: 56(84) bytes of data.
+64 bytes from 8.8.8.8: icmp_seq=1 ttl=114 time=50.5 ms
+64 bytes from 8.8.8.8: icmp_seq=2 ttl=114 time=60.0 ms
+64 bytes from 8.8.8.8: icmp_seq=3 ttl=114 time=53.8 ms
+64 bytes from 8.8.8.8: icmp_seq=4 ttl=114 time=50.9 ms
+64 bytes from 8.8.8.8: icmp_seq=5 ttl=114 time=44.2 ms
+64 bytes from 8.8.8.8: icmp_seq=6 ttl=114 time=48.2 ms
+64 bytes from 8.8.8.8: icmp_seq=7 ttl=114 time=46.5 ms
+64 bytes from 8.8.8.8: icmp_seq=9 ttl=114 time=38.2 ms
+64 bytes from 8.8.8.8: icmp_seq=10 ttl=114 time=50.5 ms
+64 bytes from 8.8.8.8: icmp_seq=11 ttl=114 time=41.5 ms
+64 bytes from 8.8.8.8: icmp_seq=12 ttl=114 time=40.6 ms
+64 bytes from 8.8.8.8: icmp_seq=13 ttl=114 time=41.8 ms
+64 bytes from 8.8.8.8: icmp_seq=14 ttl=114 time=31.5 ms
+64 bytes from 8.8.8.8: icmp_seq=15 ttl=114 time=49.8 ms
+64 bytes from 8.8.8.8: icmp_seq=16 ttl=114 time=42.8 ms
+64 bytes from 8.8.8.8: icmp_seq=17 ttl=114 time=36.1 ms
+64 bytes from 8.8.8.8: icmp_seq=18 ttl=114 time=43.8 ms
+64 bytes from 8.8.8.8: icmp_seq=19 ttl=114 time=40.3 ms
+64 bytes from 8.8.8.8: icmp_seq=20 ttl=114 time=37.5 ms
+
+--- 8.8.8.8 ping statistics ---
+20 packets transmitted, 19 received, 5% packet loss, time 3812ms
+rtt min/avg/max/mdev = 31.470/44.659/59.974/6.751 ms

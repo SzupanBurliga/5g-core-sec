@@ -1,1 +1,37 @@
-
+{
+	"start":	{
+		"connected":	[],
+		"version":	"iperf 3.19",
+		"system_info":	"Linux ueransim-ue1-7cbbd5bcbc-sw9bx 5.15.0-204-generic #214-Ubuntu SMP Fri Nov 6 00:52:52 UTC 2026 x86_64"
+	},
+	"intervals":	[],
+	"end":	{
+		"streams":	[],
+		"sum_sent":	{
+			"start":	0,
+			"end":	0,
+			"seconds":	0,
+			"bytes":	0,
+			"bits_per_second":	0,
+			"sender":	false
+		},
+		"sum_received":	{
+			"start":	0,
+			"end":	0,
+			"seconds":	0,
+			"bytes":	0,
+			"bits_per_second":	0,
+			"sender":	false
+		},
+		"cpu_utilization_percent":	{
+			"host_total":	0.00028199580927281228,
+			"host_user":	0.00014673044836458895,
+			"host_system":	0.00013533013541362651,
+			"remote_total":	0,
+			"remote_user":	0,
+			"remote_system":	0
+		}
+	},
+	"error":	"interrupt - the client has terminated by signal Terminated(15)"
+}
+SUMMARY: 0 Mbit/s

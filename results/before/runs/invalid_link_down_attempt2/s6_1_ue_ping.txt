@@ -1,0 +1,7 @@
+Defaulted container "ue" out of: ue, perf-1796910846 (ephem), perf-before-74421 (ephem), perf-before-30054 (ephem), perf-before-24735 (ephem), perf-before-11026 (ephem), perf-before-87976 (ephem), perf-before-36071 (ephem), perf-before-88798 (ephem), perf-before-25100 (ephem), perf-before-57978 (ephem), perf-before-20765 (ephem), perf-before-89504 (ephem)
+PING 8.8.8.8 (8.8.8.8) from 10.1.0.1 uesimtun0: 56(84) bytes of data.
+
+--- 8.8.8.8 ping statistics ---
+88 packets transmitted, 0 received, 100% packet loss, time 89069ms
+
+command terminated with exit code 1

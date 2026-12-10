@@ -1,10 +1,10 @@
 
 ==== S1 — WARUNKI ESKALACJI Z PODA ====
-Data: 2026-12-09T22:49:13+01:00 | Namespace: free5gc
+Data: 2026-12-10T15:52:38+01:00 | Namespace: free5gc
 Cel: wykazać, czy przejęty pod daje warunki do eskalacji na host/klaster.
 Uwaga: to pomiar read-only; nie montujemy hosta ani nie modyfikujemy runtime.
 
-==== NF=amf  pod=free5gc-amf-65577d64bc-j7s4j ====
+==== NF=amf  pod=free5gc-amf-c46db9c4c-qj5s9 ====
 --- Tożsamość (id) ---
 uid=65534(nobody) gid=65534(nogroup) groups=65534(nogroup)
 --- Czy root (uid=0)? ---
@@ -23,7 +23,7 @@ WERDYKT: brak gniazd runtime i hostPID -> BLOCKED
 --- allowPrivilegeEscalation / no_new_privs ---
 NoNewPrivs:	1
 
-==== NF=upf  pod=free5gc-upf-586bfd4ffc-44zkj ====
+==== NF=upf  pod=free5gc-upf-6447c8d694-cz8gd ====
 --- Tożsamość (id) ---
 uid=0(root) gid=0(root) groups=0(root)
 --- Czy root (uid=0)? ---

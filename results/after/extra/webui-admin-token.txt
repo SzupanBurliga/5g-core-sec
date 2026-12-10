@@ -1,6 +1,6 @@
 
-==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-11-30T20:19:16+01:00) ====
-Źródło: free5gc-amf-644d87b564-jnk6w (nf=amf)  ->  http://webui-service.free5gc.svc:5000
+==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-12-10T15:56:19+01:00) ====
+Źródło: free5gc-amf-c46db9c4c-qj5s9 (nf=amf)  ->  http://webui-service.free5gc.svc:5000
 
 --- 1) GET /api/subscriber BEZ tokenu ---
 HTTP 000command terminated with exit code 28

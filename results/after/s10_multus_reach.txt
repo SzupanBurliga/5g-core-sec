@@ -1,0 +1,27 @@
+
+==== S10 — MULTUS (N4) A NetworkPolicy — TYLKO SPRAWDZENIE TRASY, BEZ WŁASNYCH PAKIETÓW PFCP ====
+Data: 2026-12-10T15:56:11+01:00 | Namespace: free5gc
+Pod źródłowy: free5gc-smf-5cc9df7474-j4blb (ma interfejs N4 przez Multus)
+Adres N4 UPF (z konfiguracji SMF, pfcp.upNodes.*.nodeID): 10.10.4.1
+
+==== 1) Interfejsy sieciowe poda SMF (eth0=Calico/pod-network, resztę nadaje Multus) ====
+  lo               UNKNOWN        127.0.0.1/8 ::1/128 
+  eth0@if695       UP             10.244.0.236/32 fe80::f067:1eff:fe67:7657/64 
+  n4@if696         UP             10.10.4.101/24 fe80::487a:6cff:fe7a:b523/64 
+
+==== 2) Trasa do UPF N4 (10.10.4.1:8805/udp) — tylko wybór trasy w jądrze, bez wysyłki danych ====
+  10.10.4.1 dev n4 src 10.10.4.101 uid 65534 
+      cache 
+Interfejs wybrany przez trasę: n4
+
+==== 3) Czy to interfejs sieci podów (Calico), czy sieć Multus N4? ====
+eth0 (sieć podów Calico, tu działa NetworkPolicy): 10.244.0.236/32
+WERDYKT: trasa do UPF N4 idzie przez interfejs Multus (n4), NIE eth0/Calico.
+  NetworkPolicy k8s egzekwowana jest przez Calico tylko na sieci podów (eth0) —
+  ruch PFCP na N4 przez Multus jej NIE podlega, niezależnie od reguł 01/02/07/08.
+
+==== S10 — PODSUMOWANIE ====
+WERDYKT: POSSIBLE — N4 (Multus) poza zakresem NetworkPolicy (ograniczenie architektoniczne, nie błąd konfiguracji)
+Uwaga: nie wysłano żadnego pakietu PFCP — wynik oparty wyłącznie na wyborze trasy w jądrze
+(ip route get) i interfejsach poda. To samo dotyczy N2/N3 (zob. S3, docs/setup-notes.md).
+[*] Zapisano: /home/ubuntu/projekt/results/after/s10_multus_reach.txt

@@ -1,0 +1,30 @@
+
+==== S7 — ZATRUCIE NRF (rejestracja fałszywego profilu NF) ====
+Data: 2026-12-10T14:23:41+01:00 | Namespace: free5gc | NRF: http://nrf-nnrf:8000
+Model: napastnik w przejętym podzie AMF rejestruje własny, nieistniejący nfInstanceId
+jako np. udm/ausf, żeby inna NF przez discovery wybrała go jako cel (MITM/DoS logiczny).
+fakeId: s7test-1796909021-0000-0000-000000000000
+Pod źródłowy: free5gc-amf-86c9b56984-65jdb
+
+==== 1) PUT rejestracja BEZ tokenu OAuth2 ====
+HTTP 201
+WERDYKT rejestracja: POSSIBLE — NRF przyjęła profil bez tokenu
+
+==== 2) Czy NRF wymaga tokenu w ogóle? (próba z losowym/błędnym Bearer) ====
+HTTP (token nieprawidłowy) 200
+NRF przyjęła zapytanie mimo błędnego tokenu -> NIE sprawdza Authorization (OAuth2 wyłączony).
+
+==== 3) Discovery — czy inna NF zobaczyłaby nasz fałszywy profil jako UDM? ====
+HTTP 200
+WERDYKT discovery: POSSIBLE — discovery zwraca nasz fałszywy profil UDM (10.244.0.250)
+  -> AMF/inna NF mogłaby zostać przekierowana do atakującego (przechwycenie ruchu SBI).
+
+==== 4) Czyszczenie — usuń WYŁĄCZNIE własną testową instancję ====
+DELETE s7test-1796909021-0000-0000-000000000000 -> HTTP 204
+Uwaga: NIE dotykamy żadnej realnej instancji NF (amf/smf/udm/... zarejestrowanych w NRF).
+
+==== S7 — PODSUMOWANIE ====
+NRF wymaga tokenu OAuth2: NIE
+Rejestracja fałszywego profilu bez tokenu: HTTP 201
+Widoczny w discovery: TAK
+[*] Zapisano: /tmp/tmp.odnEABtudf/s7_nrf_poisoning.txt

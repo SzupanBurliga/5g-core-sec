@@ -1,19 +1,19 @@
 
 ==== requests / limits per kontener ====
-POD                              CONTAINER   CPU_REQ   MEM_REQ   CPU_LIM   MEM_LIM
-free5gc-amf-65577d64bc-j7s4j     amf         100m      100Mi     250m      512Mi
-free5gc-ausf-79cb5f7f68-xcrmd    ausf        100m      100Mi     250m      512Mi
-free5gc-nrf-5cfdffb86f-7krgb     nrf         100m      100Mi     250m      512Mi
-free5gc-nssf-6648bbf7d-njqrt     nssf        100m      100Mi     250m      512Mi
-free5gc-pcf-547bc86fc5-khnjf     pcf         100m      100Mi     250m      512Mi
-free5gc-smf-fb768d699-hpvvq      smf         100m      100Mi     250m      512Mi
-free5gc-smf2-54df94b6f4-ggr86    smf         100m      100Mi     250m      512Mi
-free5gc-udm-577f7f77f9-vbr5r     udm         100m      100Mi     250m      512Mi
-free5gc-udr-6bb57796f5-q2cz4     udr         100m      100Mi     250m      512Mi
-free5gc-upf-586bfd4ffc-44zkj     upf         100m      100Mi     250m      512Mi
-free5gc-upf2-6496584b4f-z8prp    upf         100m      100Mi     250m      512Mi
-free5gc-webui-5584f558c8-btwsk   webui       250m      512Mi     1         1Gi
-mongodb-0                        mongodb     100m      256Mi     500m      1Gi
-ueransim-gnb-779b4cf657-ns2gc    gnb         100m      100Mi     250m      512Mi
-ueransim-ue1-58959d6cbd-dn8tv    ue          100m      100Mi     250m      512Mi
-ueransim-ue2-d7cc8ffd5-rq8j5     ue          100m      100Mi     250m      512Mi
+POD                             CONTAINER   CPU_REQ   MEM_REQ   CPU_LIM   MEM_LIM
+free5gc-amf-c46db9c4c-qj5s9     amf         100m      100Mi     250m      512Mi
+free5gc-ausf-8688846b7c-lx2jg   ausf        100m      100Mi     250m      512Mi
+free5gc-nrf-c5f48f7c5-gx94s     nrf         100m      100Mi     250m      512Mi
+free5gc-nssf-645c7fd89b-2v2dm   nssf        100m      100Mi     250m      512Mi
+free5gc-pcf-78774f5ddf-lpdtc    pcf         100m      100Mi     250m      512Mi
+free5gc-smf-5cc9df7474-j4blb    smf         100m      100Mi     250m      512Mi
+free5gc-smf2-cb8db7f4f-qgv2b    smf         100m      100Mi     250m      512Mi
+free5gc-udm-7bcc694c56-l9fsm    udm         100m      100Mi     250m      512Mi
+free5gc-udr-7f49df996-t6wzc     udr         100m      100Mi     250m      512Mi
+free5gc-upf-6447c8d694-cz8gd    upf         100m      100Mi     250m      512Mi
+free5gc-upf2-65fdd9c448-7mwdq   upf         100m      100Mi     250m      512Mi
+free5gc-webui-df7954b97-6znh9   webui       250m      512Mi     1         1Gi
+mongodb-0                       mongodb     100m      256Mi     500m      1Gi
+ueransim-gnb-54b75496f-nq6mp    gnb         100m      100Mi     250m      512Mi
+ueransim-ue1-6b6cf5d4cf-vcnt6   ue          100m      100Mi     250m      512Mi
+ueransim-ue2-6c46c64994-cxqgk   ue          100m      100Mi     250m      512Mi

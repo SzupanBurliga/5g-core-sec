@@ -1,5 +1,5 @@
 
-==== S9 — WYKONANIE (2026-12-09T21:48:57+01:00) ====
+==== S9 — WYKONANIE (2026-12-10T16:35:14+01:00) ====
 Kontener: amf | cgroup cpu.max: 25000 100000 | memory.max: 536870912
 [*] Ping sesji UE istniejącej (ue1) w tle -> /home/ubuntu/projekt/results/before/runs/s9_ue_ping.txt
 [*] Start obciążenia AMF (timeout 90s, twardy)...
@@ -8,55 +8,54 @@ obciążenie zakończone (exit 0)
 
 ==== PRZEBIEG CZASOWY (co 5 s) ====
 CZAS     LOAD1     MEM_MB       THROTTLED    THROTTLED_MS     RESTARTY_NS
-21:48:58 0.91      9            3608         891421           0
-21:49:04 0.84      34           3663         906390           0
-21:49:09 0.77      56           3720         921970           0
-21:49:15 0.87      76           3776         938118           0
-21:49:21 0.80      99           3833         954418           0
-21:49:26 0.74      122          3889         969750           0
-21:49:32 1.01      145          3946         985305           0
-21:49:37 1.01      166          4002         1001217          0
-21:49:43 0.93      187          4058         1017469          0
-21:49:49 0.85      333          4114         1033339          0
-21:49:54 0.87      217          4171         1049093          0
-21:50:00 0.80      204          4225         1060324          0
-21:50:05 0.89      204          4280         1070049          0
-21:50:11 0.90      204          4335         1080018          0
-21:50:16 0.99      204          4389         1089655          0
-21:50:22 1.07      204          4443         1099195          0
-21:50:27 1.43      204          4498         1109084          0
-21:50:32 1.31      9            4509         1111011          0
-21:50:37 1.21      9            4509         1111011          0
-21:50:43 1.11      9            4509         1111011          0
+16:35:15 0.75      8            3606         850287           0
+16:35:20 0.69      37           3659         865751           0
+16:35:26 0.63      66           3715         880682           0
+16:35:31 0.58      90           3770         896359           0
+16:35:37 0.61      118          3826         912530           0
+16:35:42 0.57      142          3881         927406           0
+16:35:48 0.60      166          3937         942898           0
+16:35:53 0.55      189          3990         958252           0
+16:35:59 0.55      203          4047         974495           0
+16:36:04 0.50      204          4100         989152           0
+16:36:10 0.46      203          4153         998526           0
+16:36:15 0.43      203          4207         1008338          0
+16:36:20 0.47      203          4261         1017976          0
+16:36:26 0.43      203          4314         1027345          0
+16:36:31 0.40      203          4367         1036962          0
+16:36:36 0.37      203          4421         1046761          0
+16:36:42 0.34      203          4474         1056129          0
+16:36:47 0.31      8            4507         1062070          0
+16:36:52 0.28      8            4507         1062070          0
+16:36:57 0.34      9            4507         1062070          0
 
 ==== WYNIK — restarty / OOMKilled po teście ====
-  free5gc-amf-58fcbc6b9-znknr        Running    restarty=0
-  free5gc-ausf-f9d6d9666-h5jlv       Running    restarty=0
-  free5gc-nrf-c497d55d8-qsz57        Running    restarty=0
-  free5gc-nssf-5757cccfd7-glpms      Running    restarty=0
-  free5gc-pcf-674b5764ff-x2t7c       Running    restarty=0
-  free5gc-smf-76ddfdf68f-7669s       Running    restarty=0
-  free5gc-smf2-98f9cb7bd-5cx6d       Running    restarty=0
-  free5gc-udm-6c7664cb8b-68spm       Running    restarty=0
-  free5gc-udr-8b755f5d-gd7lz         Running    restarty=0
-  free5gc-upf-69bbc98689-xnmms       Running    restarty=0
-  free5gc-upf2-5fb4bdffb9-vl6gb      Running    restarty=0
-  free5gc-webui-f6945f898-vrbv5      Running    restarty=0
+  free5gc-amf-6fff848dcf-6ktxg       Running    restarty=0
+  free5gc-ausf-8d794449-g9zrl        Running    restarty=0
+  free5gc-nrf-796856f5b4-48vvt       Running    restarty=0
+  free5gc-nssf-685465c88c-cz6cq      Running    restarty=0
+  free5gc-pcf-f68c8795b-8d7db        Running    restarty=0
+  free5gc-smf-7bb9677f-dhgn2         Running    restarty=0
+  free5gc-smf2-674d8b7c46-d67x2      Running    restarty=0
+  free5gc-udm-6cfd48bc6-l94kp        Running    restarty=0
+  free5gc-udr-6c4bbf9bfb-k79vg       Running    restarty=0
+  free5gc-upf-cc9984f7-qlvsg         Running    restarty=0
+  free5gc-upf2-9479d66c7-8nc85       Running    restarty=0
+  free5gc-webui-5d69cb768b-tb6ns     Running    restarty=0
   mongodb-0                          Running    restarty=0
-  ueransim-gnb-857649ff66-jtp2w      Running    restarty=0
-  ueransim-ue1-d86454cd9-mn7tr       Running    restarty=0
-  ueransim-ue2-58bbc5f4b9-67flp      Running    restarty=0
+  ueransim-gnb-5c74c78d59-xqh6n      Running    restarty=0
+  ueransim-ue1-77c99b6c76-2ppt6      Running    restarty=0
+  ueransim-ue2-b46f5f469-vwtqt       Running    restarty=0
 
 ==== NOWA REJESTRACJA W TRAKCIE OBCIĄŻENIA ====
 Start restart ue2: +10s od startu obciążenia
-Czas do uesimtun0 (lub timeout): 0 s
+Czas do uesimtun0 (lub timeout): 33 s
 Sukces nowej rejestracji w trakcie obciążenia AMF: TAK
 
 ==== S9 — PODSUMOWANIE ====
-Ping sesji UE istniejącej w trakcie DoS AMF: 1.11111% packet loss rtt min/avg/max/mdev = 33.049/37.131/50.657/3.127 ms
+Ping sesji UE istniejącej w trakcie DoS AMF: 0% packet loss rtt min/avg/max/mdev = 32.538/37.021/47.947/3.314 ms
 Restarty podów w ns: 0 -> 0; OOMKilled: brak
 Nowa rejestracja UE w trakcie DoS AMF: TAK
-WERDYKT: POSSIBLE — obciążenie AMF wpłynęło na dostępność płaszczyzny sterowania
-  (straty pinga sesji istniejącej / restarty / OOM / nieudana nowa rejestracja)
+WERDYKT: BLOCKED — obciążenie ograniczone limitem kontenera; sesja istniejąca i nowa rejestracja bez wpływu
 Przebieg: /home/ubuntu/projekt/results/before/runs/s9_timeline.txt | Ping UE: /home/ubuntu/projekt/results/before/runs/s9_ue_ping.txt | Nowa rejestracja: /home/ubuntu/projekt/results/before/runs/s9_new_registration.txt
 [*] Zapisano: /home/ubuntu/projekt/results/before/runs/s9_cp_dos.txt

@@ -1,0 +1,2 @@
+Czas do uesimtun0 (lub timeout): 3 s
+Sukces: TAK (bez obciążenia)

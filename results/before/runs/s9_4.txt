@@ -1,5 +1,5 @@
 
-==== S9 — WYKONANIE (2026-12-09T21:47:10+01:00) ====
+==== S9 — WYKONANIE (2026-12-10T16:33:24+01:00) ====
 Kontener: amf | cgroup cpu.max: 25000 100000 | memory.max: 536870912
 [*] Ping sesji UE istniejącej (ue1) w tle -> /home/ubuntu/projekt/results/before/runs/s9_ue_ping.txt
 [*] Start obciążenia AMF (timeout 90s, twardy)...
@@ -8,51 +8,52 @@ obciążenie zakończone (exit 0)
 
 ==== PRZEBIEG CZASOWY (co 5 s) ====
 CZAS     LOAD1     MEM_MB       THROTTLED    THROTTLED_MS     RESTARTY_NS
-21:47:11 1.75      9            2707         664997           0
-21:47:16 1.69      31           2764         680883           0
-21:47:22 1.51      50           2820         696587           0
-21:47:28 1.55      69           2879         713897           0
-21:47:33 1.42      89           2935         730350           0
-21:47:39 1.31      108          2993         746528           0
-21:47:45 1.20      133          3049         762071           0
-21:47:50 1.11      152          3104         777427           0
-21:47:56 1.10      173          3159         793065           0
-21:48:01 1.17      192          3215         808671           0
-21:48:07 1.83      203          3272         824733           0
-21:48:13 1.77      277          3328         840319           0
-21:48:18 1.79      204          3383         851214           0
-21:48:23 1.64      204          3436         860824           0
-21:48:29 1.51      204          3490         870266           0
-21:48:34 1.39      204          3544         879893           0
-21:48:40 1.28      204          3598         889597           0
-21:48:45 1.18      9            3608         891421           0
-21:48:50 1.08      9            3608         891421           0
+16:33:24 1.57      8            2705         638038           0
+16:33:30 1.45      39           2761         653800           0
+16:33:36 1.41      66           2818         670208           0
+16:33:41 1.30      88           2872         685237           0
+16:33:47 1.19      116          2927         700467           0
+16:33:52 1.10      141          2982         715882           0
+16:33:58 1.01      168          3037         731522           0
+16:34:03 0.93      197          3093         747738           0
+16:34:09 0.87      252          3148         762767           0
+16:34:14 0.80      352          3202         777784           0
+16:34:19 0.81      203          3255         787901           0
+16:34:25 0.75      203          3309         797632           0
+16:34:30 0.69      203          3362         806997           0
+16:34:35 0.63      203          3415         816439           0
+16:34:41 0.66      203          3468         825804           0
+16:34:46 0.61      203          3522         835346           0
+16:34:52 0.96      203          3576         845042           0
+16:34:57 1.04      8            3606         850287           0
+16:35:02 0.96      8            3606         850287           0
+16:35:07 0.88      8            3606         850287           0
 
 ==== WYNIK — restarty / OOMKilled po teście ====
-  free5gc-amf-58fcbc6b9-znknr        Running    restarty=0
-  free5gc-ausf-f9d6d9666-h5jlv       Running    restarty=0
-  free5gc-nrf-c497d55d8-qsz57        Running    restarty=0
-  free5gc-nssf-5757cccfd7-glpms      Running    restarty=0
-  free5gc-pcf-674b5764ff-x2t7c       Running    restarty=0
-  free5gc-smf-76ddfdf68f-7669s       Running    restarty=0
-  free5gc-smf2-98f9cb7bd-5cx6d       Running    restarty=0
-  free5gc-udm-6c7664cb8b-68spm       Running    restarty=0
-  free5gc-udr-8b755f5d-gd7lz         Running    restarty=0
-  free5gc-upf-69bbc98689-xnmms       Running    restarty=0
-  free5gc-upf2-5fb4bdffb9-vl6gb      Running    restarty=0
-  free5gc-webui-f6945f898-vrbv5      Running    restarty=0
+  free5gc-amf-6fff848dcf-6ktxg       Running    restarty=0
+  free5gc-ausf-8d794449-g9zrl        Running    restarty=0
+  free5gc-nrf-796856f5b4-48vvt       Running    restarty=0
+  free5gc-nssf-685465c88c-cz6cq      Running    restarty=0
+  free5gc-pcf-f68c8795b-8d7db        Running    restarty=0
+  free5gc-smf-7bb9677f-dhgn2         Running    restarty=0
+  free5gc-smf2-674d8b7c46-d67x2      Running    restarty=0
+  free5gc-udm-6cfd48bc6-l94kp        Running    restarty=0
+  free5gc-udr-6c4bbf9bfb-k79vg       Running    restarty=0
+  free5gc-upf-cc9984f7-qlvsg         Running    restarty=0
+  free5gc-upf2-9479d66c7-8nc85       Running    restarty=0
+  free5gc-webui-5d69cb768b-tb6ns     Running    restarty=0
   mongodb-0                          Running    restarty=0
-  ueransim-gnb-857649ff66-jtp2w      Running    restarty=0
-  ueransim-ue1-d86454cd9-mn7tr       Running    restarty=0
-  ueransim-ue2-7b8cd77569-ts658      Running    restarty=0
+  ueransim-gnb-5c74c78d59-xqh6n      Running    restarty=0
+  ueransim-ue1-77c99b6c76-2ppt6      Running    restarty=0
+  ueransim-ue2-7f64d78f65-8sc74      Running    restarty=0
 
 ==== NOWA REJESTRACJA W TRAKCIE OBCIĄŻENIA ====
 Start restart ue2: +10s od startu obciążenia
-Czas do uesimtun0 (lub timeout): 1 s
+Czas do uesimtun0 (lub timeout): 4 s
 Sukces nowej rejestracji w trakcie obciążenia AMF: TAK
 
 ==== S9 — PODSUMOWANIE ====
-Ping sesji UE istniejącej w trakcie DoS AMF: 0% packet loss rtt min/avg/max/mdev = 32.612/37.595/53.944/3.712 ms
+Ping sesji UE istniejącej w trakcie DoS AMF: 0% packet loss rtt min/avg/max/mdev = 32.448/38.411/82.280/8.266 ms
 Restarty podów w ns: 0 -> 0; OOMKilled: brak
 Nowa rejestracja UE w trakcie DoS AMF: TAK
 WERDYKT: BLOCKED — obciążenie ograniczone limitem kontenera; sesja istniejąca i nowa rejestracja bez wpływu

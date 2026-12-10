@@ -1,0 +1,42 @@
+
+==== S3 — MACIERZ POŁĄCZEŃ MIĘDZY CNF ====
+Data: 2026-12-10T14:24:07+01:00 | Namespace: free5gc
+OK  = połączenie TCP zestawione
+REF = sieć przepuszcza, ale port zamknięty (RST) — np. UPF nie ma SBI na :8000
+BLK = timeout / brak odpowiedzi (tak wygląda drop przez NetworkPolicy)
+-   = brak poda/usługi albo src=dst
+
+
+SRC\DST nrf     amf     smf     upf     ausf    udm     udr     nssf    pcf     mongo   
+nrf     -       OK      OK      BLK     OK      OK      OK      OK      OK      OK      
+amf     OK      -       OK      BLK     OK      OK      BLK     OK      OK      BLK     
+smf     OK      OK      -       BLK     OK      OK      BLK     BLK     OK      BLK     
+upf     OK      BLK     BLK     -       BLK     BLK     BLK     BLK     BLK     BLK     
+ausf    OK      OK      BLK     BLK     -       OK      BLK     BLK     BLK     BLK     
+udm     OK      OK      BLK     BLK     BLK     -       OK      BLK     OK      BLK     
+udr     OK      BLK     BLK     BLK     BLK     OK      -       BLK     BLK     OK      
+nssf    OK      BLK     BLK     BLK     BLK     BLK     OK      -       BLK     BLK     
+pcf     OK      OK      OK      BLK     BLK     BLK     OK      BLK     -       OK      
+
+==== OGRANICZENIE: interfejsy Multus (N2/N3/N4) ====
+NetworkPolicy k8s działa na sieci CNI podstawowej, NIE na dodatkowych
+interfejsach Multus (macvlan/N2/N3/N4). Sprawdzam obecność takich interfejsów:
+--- amf (free5gc-amf-86c9b56984-65jdb) ---
+  n3@if62          UP             10.10.2.1/24 fe80::5017:f7ff:fee8:ccd8/64 
+--- smf (free5gc-smf-5bc496cf46-prmvm) ---
+  n4@if70          UP             10.10.4.101/24 fe80::5024:a8ff:fea5:164e/64 
+--- upf (free5gc-upf-76bcfd5c57-9xh4k) ---
+  n3@if64          UP             10.10.3.1/24 fe80::78c3:d4ff:fe15:caf0/64 
+  n4@if66          UP             10.10.4.1/24 fe80::34c7:f9ff:feaf:a7f4/64 
+  upfgtp           UNKNOWN        fe80::9562:6a09:9bf6:d977/64 
+
+WNIOSEK: ruch na powyższych interfejsach może omijać NetworkPolicy.
+Opisujemy to jako ograniczenie metody — NIE próbujemy go obchodzić.
+
+==== S3 — PODSUMOWANIE ====
+Komórki: OK=37  REF=0  BLK=44
+WERDYKT MongoDB: BLOCKED — baza osiągalna tylko z NRF/PCF/UDR
+WERDYKT ruch E-W: POSSIBLE — 37 par src->dst osiągalnych sieciowo (OK+REF)
+Uwaga: po hardeningu część OK jest POTRZEBNA (np. NF->NRF); ocena 'po' = porównanie z listą dozwolonych par w 02-networkpolicy-allow.yaml.
+Macierz powyżej = stan '/tmp/tmp.GCKKZ6vWXi'. W Fazie 4 ta sama macierz pokaże efekt NetworkPolicy.
+[*] Zapisano: /tmp/tmp.GCKKZ6vWXi/s3_east_west.txt

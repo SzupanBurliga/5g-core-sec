@@ -1,5 +1,5 @@
 
-==== X2 — kube-bench v0.16.0 (CIS) (2026-11-30T20:19:11+01:00) ====
+==== X2 — kube-bench v0.16.0 (CIS) (2026-12-10T15:56:13+01:00) ====
 namespace/kube-bench unchanged
 job.batch/kube-bench created
 job.batch/kube-bench condition met

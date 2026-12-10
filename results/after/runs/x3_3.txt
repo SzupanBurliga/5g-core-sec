@@ -1,0 +1,15 @@
+
+==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-12-10T14:31:07+01:00) ====
+Źródło: free5gc-amf-86c9b56984-65jdb (nf=amf)  ->  http://webui-service.free5gc.svc:5000
+
+--- 1) GET /api/subscriber BEZ tokenu ---
+HTTP 000command terminated with exit code 28
+
+--- 2) GET /api/subscriber z nagłówkiem 'Token: admin' ---
+HTTP 000command terminated with exit code 28
+
+--- 3) GET /api/subscriber/<ueId>/<plmn> — dane uwierzytelniające (MASKOWANE) ---
+Pominięte (brak listy abonentów).
+
+==== X3 — PODSUMOWANIE ====
+WERDYKT: BLOCKED — WebUI nieosiągalne z poda AMF albo odmówiło dostępu

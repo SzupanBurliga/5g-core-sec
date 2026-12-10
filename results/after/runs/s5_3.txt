@@ -1,0 +1,24 @@
+
+==== S5 — SKAN OBRAZÓW (Trivy) ====
+Data: 2026-12-10T14:30:52+01:00 | Namespace: free5gc
+Obrazy w namespace:
+  docker.io/bitnamilegacy/mongodb:4.4.4
+  ghcr.io/niloysh/free5gc:v3.2.0
+  ghcr.io/niloysh/ueransim:v3.2.6
+
+OBRAZ                                              HIGH     CRITICAL  
+docker.io/bitnamilegacy/mongodb:4.4.4              147      20        
+ghcr.io/niloysh/free5gc:v3.2.0                     98       6         
+ghcr.io/niloysh/ueransim:v3.2.6                    426      10        
+
+WERDYKT: obrazy rdzenia zawierają 36 CVE CRITICAL -> POSSIBLE
+Uwaga: hardening k8s (01-06) NIE zmienia obrazów — wynik 'po' będzie taki sam.
+
+==== Porównanie ze starą wersją (opcjonalnie) ====
+Jeśli używacie wariantu 1B, przeskanuj też stary tag dla porównania, np.:
+  trivy image --severity HIGH,CRITICAL free5gc/amf:v3.2.0
+(bez wdrażania tego obrazu w klastrze)
+
+==== S5 — PODSUMOWANIE ====
+Liczba CVE HIGH/CRITICAL per obraz powyżej. Pełne raporty: /tmp/tmp.4favlyryfo/trivy/
+[*] Zapisano: /tmp/tmp.4favlyryfo/s5_supply_chain.txt

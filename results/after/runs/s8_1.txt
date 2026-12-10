@@ -1,0 +1,16 @@
+
+==== S8 — DANE ABONENTÓW Z PRZEJĘTEGO PODA (AMF -> MongoDB) ====
+Data: 2026-12-10T14:23:45+01:00 | Namespace: free5gc | URI: mongodb://mongodb:27017/free5gc
+Pod źródłowy: free5gc-amf-86c9b56984-65jdb
+
+==== 1) Połączenie + liczba abonentów ====
+  Error: couldn't connect to server mongodb:27017, connection attempt failed: SocketException: Error connecting to mongodb:27017 (10.105.67.28:27017) :: caused by :: Connection timed out :
+  connect@src/mongo/shell/mongo.js:374:17
+  @(connect):3:6
+  exception: connect failed
+  exiting with code 1
+WERDYKT połączenie: BLOCKED — brak połączenia z MongoDB z poda AMF (sieć lub auth)
+
+==== S8 — PODSUMOWANIE ====
+Patrz werdykt wyżej. Dalsze kroki pominięte (brak połączenia).
+[*] Zapisano: /tmp/tmp.8IXFW8oIaY/s8_subscriber_data.txt
