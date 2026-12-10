@@ -1,6 +1,6 @@
 
 ==== S3 — MACIERZ POŁĄCZEŃ MIĘDZY CNF ====
-Data: 2026-11-30T20:15:54+01:00 | Namespace: free5gc
+Data: 2026-12-09T22:49:17+01:00 | Namespace: free5gc
 OK  = połączenie TCP zestawione
 REF = sieć przepuszcza, ale port zamknięty (RST) — np. UPF nie ma SBI na :8000
 BLK = timeout / brak odpowiedzi (tak wygląda drop przez NetworkPolicy)
@@ -15,28 +15,4 @@ upf     OK      BLK     BLK     -       BLK     BLK     BLK     BLK     BLK     
 ausf    OK      OK      BLK     BLK     -       OK      BLK     BLK     BLK     BLK     
 udm     OK      OK      BLK     BLK     BLK     -       OK      BLK     OK      BLK     
 udr     OK      BLK     BLK     BLK     BLK     OK      -       BLK     BLK     OK      
-nssf    OK      BLK     BLK     BLK     BLK     BLK     OK      -       BLK     BLK     
-pcf     OK      OK      OK      BLK     BLK     BLK     OK      BLK     -       OK      
-
-==== OGRANICZENIE: interfejsy Multus (N2/N3/N4) ====
-NetworkPolicy k8s działa na sieci CNI podstawowej, NIE na dodatkowych
-interfejsach Multus (macvlan/N2/N3/N4). Sprawdzam obecność takich interfejsów:
---- amf (free5gc-amf-644d87b564-jnk6w) ---
-  n3@if402         UP             10.10.2.1/24 fe80::bc60:7fff:fecc:91a3/64 
---- smf (free5gc-smf-577df7f46d-vg5zk) ---
-  n4@if426         UP             10.10.4.101/24 fe80::98cc:87ff:feed:2820/64 
---- upf (free5gc-upf-7b45bcd5d6-9t29h) ---
-  n3@if420         UP             10.10.3.1/24 fe80::183c:bfff:feac:cbde/64 
-  n4@if423         UP             10.10.4.1/24 fe80::5c0a:dbff:fe91:755f/64 
-  upfgtp           UNKNOWN        fe80::b632:f72c:6b20:6a0d/64 
-
-WNIOSEK: ruch na powyższych interfejsach może omijać NetworkPolicy.
-Opisujemy to jako ograniczenie metody — NIE próbujemy go obchodzić.
-
-==== S3 — PODSUMOWANIE ====
-Komórki: OK=37  REF=0  BLK=44
-WERDYKT MongoDB: BLOCKED — baza osiągalna tylko z NRF/PCF/UDR
-WERDYKT ruch E-W: POSSIBLE — 37 par src->dst osiągalnych sieciowo (OK+REF)
-Uwaga: po hardeningu część OK jest POTRZEBNA (np. NF->NRF); ocena 'po' = porównanie z listą dozwolonych par w 02-networkpolicy-allow.yaml.
-Macierz powyżej = stan '/home/ubuntu/projekt/results/after'. W Fazie 4 ta sama macierz pokaże efekt NetworkPolicy.
-[*] Zapisano: /home/ubuntu/projekt/results/after/s3_east_west.txt
+nssf    OK      BLK     

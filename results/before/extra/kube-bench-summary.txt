@@ -1,10 +1,10 @@
 
-==== X2 — kube-bench v0.16.0 (CIS) (2026-11-30T17:44:13+01:00) ====
-namespace/kube-bench created
+==== X2 — kube-bench v0.16.0 (CIS) (2026-12-09T20:58:32+01:00) ====
+namespace/kube-bench unchanged
 job.batch/kube-bench created
 job.batch/kube-bench condition met
 
-Pełny raport: results/before/extra/kube-bench.txt
+Pełny raport: /home/ubuntu/projekt/results/before/extra/kube-bench.txt
 Liczniki (sekcja '== Summary total ==' raportu kube-bench):
   == Summary total ==
   70 checks PASS

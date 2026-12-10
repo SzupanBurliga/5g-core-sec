@@ -1,57 +1,57 @@
 
 ==== INWENTARZ (pods, svc, sa, secrets, netpol, quota, limitrange) ====
-NAME                                READY   STATUS    RESTARTS      AGE     IP            NODE      NOMINATED NODE   READINESS GATES
-pod/free5gc-amf-cfcb7f55-fz9hb      1/1     Running   1 (10m ago)   24m     10.244.0.43   free5gc   <none>           <none>
-pod/free5gc-ausf-6f7bfc5979-k495d   1/1     Running   1 (10m ago)   24m     10.244.0.37   free5gc   <none>           <none>
-pod/free5gc-nrf-bc49487dd-x6t9x     1/1     Running   1 (10m ago)   24m     10.244.0.34   free5gc   <none>           <none>
-pod/free5gc-nssf-7cf756f78d-7bbkx   1/1     Running   1 (10m ago)   24m     10.244.0.45   free5gc   <none>           <none>
-pod/free5gc-pcf-5c766cd669-bq4sr    1/1     Running   1 (10m ago)   24m     10.244.0.40   free5gc   <none>           <none>
-pod/free5gc-smf-8d8896b49-cwsg7     1/1     Running   0             4m39s   10.244.0.52   free5gc   <none>           <none>
-pod/free5gc-smf2-67f4bbd76d-ww49c   1/1     Running   0             4m39s   10.244.0.53   free5gc   <none>           <none>
-pod/free5gc-udm-df5bd65dc-tzzvz     1/1     Running   1 (10m ago)   24m     10.244.0.46   free5gc   <none>           <none>
-pod/free5gc-udr-57c58cb54f-t6zpp    1/1     Running   1 (10m ago)   24m     10.244.0.38   free5gc   <none>           <none>
-pod/free5gc-upf-988c8b99f-q7qhn     1/1     Running   0             4m53s   10.244.0.50   free5gc   <none>           <none>
-pod/free5gc-upf2-697f96c679-swmxq   1/1     Running   0             4m53s   10.244.0.51   free5gc   <none>           <none>
-pod/free5gc-webui-b888f6b8-nxzsw    1/1     Running   1 (10m ago)   20m     10.244.0.36   free5gc   <none>           <none>
-pod/mongodb-0                       1/1     Running   1 (10m ago)   26m     10.244.0.35   free5gc   <none>           <none>
-pod/ueransim-gnb-7576854cf6-djdnw   1/1     Running   0             4m26s   10.244.0.54   free5gc   <none>           <none>
-pod/ueransim-ue1-c994dbddb-sl6kk    1/1     Running   0             4m15s   10.244.0.55   free5gc   <none>           <none>
-pod/ueransim-ue2-7dc9ccdbd4-5tbzm   1/1     Running   0             4m14s   10.244.0.56   free5gc   <none>           <none>
+NAME                                READY   STATUS    RESTARTS   AGE     IP             NODE      NOMINATED NODE   READINESS GATES
+pod/free5gc-amf-cc8cc7c66-dkd9k     1/1     Running   0          109s    10.244.0.85    free5gc   <none>           <none>
+pod/free5gc-ausf-f9d6d9666-h5jlv    1/1     Running   0          2m5s    10.244.0.75    free5gc   <none>           <none>
+pod/free5gc-nrf-c497d55d8-qsz57     1/1     Running   0          2m12s   10.244.0.73    free5gc   <none>           <none>
+pod/free5gc-nssf-5757cccfd7-glpms   1/1     Running   0          2m4s    10.244.0.76    free5gc   <none>           <none>
+pod/free5gc-pcf-674b5764ff-x2t7c    1/1     Running   0          2m4s    10.244.0.77    free5gc   <none>           <none>
+pod/free5gc-smf-694b5db574-25s87    1/1     Running   0          79s     10.244.0.88    free5gc   <none>           <none>
+pod/free5gc-smf2-5795947bc7-qpgvh   1/1     Running   0          79s     10.244.0.89    free5gc   <none>           <none>
+pod/free5gc-udm-6c7664cb8b-68spm    1/1     Running   0          2m3s    10.244.0.81    free5gc   <none>           <none>
+pod/free5gc-udr-8b755f5d-gd7lz      1/1     Running   0          2m3s    10.244.0.80    free5gc   <none>           <none>
+pod/free5gc-upf-55664f4c9-8fghm     1/1     Running   0          95s     10.244.0.86    free5gc   <none>           <none>
+pod/free5gc-upf2-6bf7c7bb75-k64p2   1/1     Running   0          95s     10.244.0.87    free5gc   <none>           <none>
+pod/free5gc-webui-f6945f898-vrbv5   1/1     Running   0          2m2s    10.244.0.84    free5gc   <none>           <none>
+pod/mongodb-0                       1/1     Running   0          9m33s   10.244.0.243   free5gc   <none>           <none>
+pod/ueransim-gnb-fc856bbf7-z9rv6    1/1     Running   0          65s     10.244.0.90    free5gc   <none>           <none>
+pod/ueransim-ue1-5c7c48579c-d45ng   1/1     Running   0          53s     10.244.0.91    free5gc   <none>           <none>
+pod/ueransim-ue2-76dbf98688-5qs9g   1/1     Running   0          53s     10.244.0.92    free5gc   <none>           <none>
 
 NAME                    TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)          AGE   SELECTOR
-service/amf-namf        ClusterIP   10.106.28.106    <none>        8000/TCP         24m   app=free5gc,nf=amf
-service/ausf-nausf      ClusterIP   10.101.200.147   <none>        8000/TCP         24m   app=free5gc,nf=ausf
-service/gnb-service     ClusterIP   None             <none>        4997/UDP         20m   app=ueransim,component=gnb
-service/mongodb         ClusterIP   10.105.67.28     <none>        27017/TCP        26m   app.kubernetes.io/name=mongodb
-service/nrf-nnrf        ClusterIP   10.109.103.63    <none>        8000/TCP         24m   app=free5gc,nf=nrf
-service/nssf-nnssf      ClusterIP   10.102.192.178   <none>        8000/TCP         24m   app=free5gc,nf=nssf
-service/pcf-npcf        ClusterIP   10.97.86.219     <none>        8000/TCP         24m   app=free5gc,nf=pcf
-service/smf-nsmf        ClusterIP   10.96.147.188    <none>        8000/TCP         24m   app=free5gc,name=smf,nf=smf
-service/smf2-nsmf       ClusterIP   10.110.77.126    <none>        8000/TCP         24m   app=free5gc,name=smf2,nf=smf
-service/udm-nudm        ClusterIP   10.111.40.153    <none>        8000/TCP         24m   app=free5gc,nf=udm
-service/udr-nudr        ClusterIP   10.100.155.204   <none>        8000/TCP         24m   app=free5gc,nf=udr
-service/webui-service   NodePort    10.103.216.177   <none>        5000:30505/TCP   20m   app=free5gc,nf=webui
+service/amf-namf        ClusterIP   10.106.28.106    <none>        8000/TCP         9d    app=free5gc,nf=amf
+service/ausf-nausf      ClusterIP   10.101.200.147   <none>        8000/TCP         9d    app=free5gc,nf=ausf
+service/gnb-service     ClusterIP   None             <none>        4997/UDP         9d    app=ueransim,component=gnb
+service/mongodb         ClusterIP   10.105.67.28     <none>        27017/TCP        9d    app.kubernetes.io/name=mongodb
+service/nrf-nnrf        ClusterIP   10.109.103.63    <none>        8000/TCP         9d    app=free5gc,nf=nrf
+service/nssf-nnssf      ClusterIP   10.102.192.178   <none>        8000/TCP         9d    app=free5gc,nf=nssf
+service/pcf-npcf        ClusterIP   10.97.86.219     <none>        8000/TCP         9d    app=free5gc,nf=pcf
+service/smf-nsmf        ClusterIP   10.96.147.188    <none>        8000/TCP         9d    app=free5gc,name=smf,nf=smf
+service/smf2-nsmf       ClusterIP   10.110.77.126    <none>        8000/TCP         9d    app=free5gc,name=smf2,nf=smf
+service/udm-nudm        ClusterIP   10.111.40.153    <none>        8000/TCP         9d    app=free5gc,nf=udm
+service/udr-nudr        ClusterIP   10.100.155.204   <none>        8000/TCP         9d    app=free5gc,nf=udr
+service/webui-service   NodePort    10.103.216.177   <none>        5000:30505/TCP   9d    app=free5gc,nf=webui
 
 NAME                     SECRETS   AGE
-serviceaccount/default   0         26m
-serviceaccount/mongodb   1         26m
+serviceaccount/default   0         5m26s
+serviceaccount/mongodb   1         9d
 
 
 ==== Etykiety podów (app / nf) ====
 POD                             APP        NF
-free5gc-amf-cfcb7f55-fz9hb      free5gc    amf
-free5gc-ausf-6f7bfc5979-k495d   free5gc    ausf
-free5gc-nrf-bc49487dd-x6t9x     free5gc    nrf
-free5gc-nssf-7cf756f78d-7bbkx   free5gc    nssf
-free5gc-pcf-5c766cd669-bq4sr    free5gc    pcf
-free5gc-smf-8d8896b49-cwsg7     free5gc    smf
-free5gc-smf2-67f4bbd76d-ww49c   free5gc    smf
-free5gc-udm-df5bd65dc-tzzvz     free5gc    udm
-free5gc-udr-57c58cb54f-t6zpp    free5gc    udr
-free5gc-upf-988c8b99f-q7qhn     free5gc    upf
-free5gc-upf2-697f96c679-swmxq   free5gc    upf
-free5gc-webui-b888f6b8-nxzsw    free5gc    webui
+free5gc-amf-cc8cc7c66-dkd9k     free5gc    amf
+free5gc-ausf-f9d6d9666-h5jlv    free5gc    ausf
+free5gc-nrf-c497d55d8-qsz57     free5gc    nrf
+free5gc-nssf-5757cccfd7-glpms   free5gc    nssf
+free5gc-pcf-674b5764ff-x2t7c    free5gc    pcf
+free5gc-smf-694b5db574-25s87    free5gc    smf
+free5gc-smf2-5795947bc7-qpgvh   free5gc    smf
+free5gc-udm-6c7664cb8b-68spm    free5gc    udm
+free5gc-udr-8b755f5d-gd7lz      free5gc    udr
+free5gc-upf-55664f4c9-8fghm     free5gc    upf
+free5gc-upf2-6bf7c7bb75-k64p2   free5gc    upf
+free5gc-webui-f6945f898-vrbv5   free5gc    webui
 mongodb-0                       <none>     <none>
-ueransim-gnb-7576854cf6-djdnw   ueransim   <none>
-ueransim-ue1-c994dbddb-sl6kk    ueransim   <none>
-ueransim-ue2-7dc9ccdbd4-5tbzm   ueransim   <none>
+ueransim-gnb-fc856bbf7-z9rv6    ueransim   <none>
+ueransim-ue1-5c7c48579c-d45ng   ueransim   <none>
+ueransim-ue2-76dbf98688-5qs9g   ueransim   <none>

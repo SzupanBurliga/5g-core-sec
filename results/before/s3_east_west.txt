@@ -1,6 +1,6 @@
 
 ==== S3 — MACIERZ POŁĄCZEŃ MIĘDZY CNF ====
-Data: 2026-11-30T17:18:08+01:00 | Namespace: free5gc
+Data: 2026-12-09T20:57:08+01:00 | Namespace: free5gc
 OK  = połączenie TCP zestawione
 REF = sieć przepuszcza, ale port zamknięty (RST) — np. UPF nie ma SBI na :8000
 BLK = timeout / brak odpowiedzi (tak wygląda drop przez NetworkPolicy)
@@ -21,14 +21,14 @@ pcf     OK      OK      OK      REF     OK      OK      OK      OK      -       
 ==== OGRANICZENIE: interfejsy Multus (N2/N3/N4) ====
 NetworkPolicy k8s działa na sieci CNI podstawowej, NIE na dodatkowych
 interfejsach Multus (macvlan/N2/N3/N4). Sprawdzam obecność takich interfejsów:
---- amf (free5gc-amf-cfcb7f55-fz9hb) ---
-  n3@if34          UP             10.10.2.1/24 fe80::b4ac:6aff:fe74:ab52/64 
---- smf (free5gc-smf-8d8896b49-cwsg7) ---
-  n4@if50          UP             10.10.4.101/24 fe80::e449:59ff:fe2b:baff/64 
---- upf (free5gc-upf-988c8b99f-q7qhn) ---
-  n3@if45          UP             10.10.3.1/24 fe80::843a:23ff:fe7c:95c9/64 
-  n4@if48          UP             10.10.4.1/24 fe80::58b8:c6ff:fe4c:945e/64 
-  upfgtp           UNKNOWN        fe80::9036:8ea2:f855:943d/64 
+--- amf (free5gc-amf-cc8cc7c66-dkd9k) ---
+  n3@if284         UP             10.10.2.1/24 fe80::54e9:5cff:fe6e:c5b6/64 
+--- smf (free5gc-smf-694b5db574-25s87) ---
+  n4@if292         UP             10.10.4.101/24 fe80::42d:2ff:fe98:5dac/64 
+--- upf (free5gc-upf-55664f4c9-8fghm) ---
+  n3@if286         UP             10.10.3.1/24 fe80::8404:feff:fe31:4ce4/64 
+  n4@if287         UP             10.10.4.1/24 fe80::1498:d4ff:fe64:1ceb/64 
+  upfgtp           UNKNOWN        fe80::e1f7:dc90:7009:b4f8/64 
 
 WNIOSEK: ruch na powyższych interfejsach może omijać NetworkPolicy.
 Opisujemy to jako ograniczenie metody — NIE próbujemy go obchodzić.

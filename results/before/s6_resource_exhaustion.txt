@@ -1,56 +1,55 @@
 
-==== S6 — WYKONANIE (2026-11-30T19:17:54+01:00) ====
+==== S6 — WYKONANIE (2026-12-09T21:02:06+01:00) ====
 Kontener: smf | cgroup cpu.max: 25000 100000 | memory.max: 536870912
-[*] Ping UE w tle -> results/before/s6_ue_ping.txt
+[*] Ping UE w tle -> /home/ubuntu/projekt/results/before/s6_ue_ping.txt
 [*] Start obciążenia w kontenerze smf (timeout 90s, twardy)...
 obciążenie zakończone (exit 0)
 [*] Czekam na domknięcie monitorów...
 
 ==== PRZEBIEG CZASOWY (co 5 s) ====
 CZAS     LOAD1     MEM_MB       THROTTLED    THROTTLED_MS     RESTARTY_NS
-19:17:54 0.54      8            0            0                18
-19:17:59 0.49      41           53           14247            18
-19:18:05 0.45      73           106          29336            18
-19:18:10 0.42      106          161          44484            18
-19:18:16 0.38      141          215          59647            18
-19:18:21 0.35      176          270          75376            18
-19:18:26 0.40      249          323          89904            18
-19:18:32 0.37      203          377          104937           18
-19:18:37 0.42      203          429          115431           18
-19:18:42 0.43      203          482          124883           18
-19:18:48 0.40      203          535          134254           18
-19:18:53 0.36      203          588          143626           18
-19:18:58 0.33      203          642          153345           18
-19:19:04 0.31      203          695          162704           18
-19:19:09 0.28      203          748          172070           18
-19:19:14 0.26      203          801          181360           18
-19:19:20 0.32      203          854          190725           18
-19:19:25 0.29      9            901          198944           18
-19:19:30 0.35      9            901          198944           18
-19:19:35 0.32      9            901          198944           18
+21:02:07 0.74      7            1            151              0
+21:02:13 0.92      23           60           15019            0
+21:02:19 1.41      42           116          28694            0
+21:02:25 1.89      56           176          44484            0
+21:02:30 1.82      72           233          58870            0
+21:02:36 1.75      86           290          73800            0
+21:02:42 1.61      103          352          89019            0
+21:02:48 1.56      118          408          103457           0
+21:02:54 1.44      133          467          118568           0
+21:03:00 1.21      145          525          133545           0
+21:03:05 1.12      160          583          148858           0
+21:03:11 1.03      174          642          164561           0
+21:03:17 1.51      189          699          178865           0
+21:03:23 1.38      340          758          194285           0
+21:03:29 2.15      207          819          211438           0
+21:03:35 2.62      202          874          222829           0
+21:03:40 2.41      7            902          227808           0
+21:03:45 2.54      7            902          227808           0
+21:03:50 2.34      7            902          227808           0
 
 ==== WYNIK — restarty / OOMKilled po teście ====
-  free5gc-amf-cfcb7f55-fz9hb         Running    restarty=2
-  free5gc-ausf-6f7bfc5979-k495d      Running    restarty=2
-  free5gc-nrf-bc49487dd-x6t9x        Running    restarty=2
-  free5gc-nssf-7cf756f78d-7bbkx      Running    restarty=2
-  free5gc-pcf-5c766cd669-bq4sr       Running    restarty=2
-  free5gc-smf-f75b957dd-c5cp6        Running    restarty=0
-  free5gc-smf2-7dbf4ffbc-2626v       Running    restarty=0
-  free5gc-udm-df5bd65dc-tzzvz        Running    restarty=2
-  free5gc-udr-57c58cb54f-t6zpp       Running    restarty=2
-  free5gc-upf-57c6b897f8-7n8kb       Running    restarty=0
-  free5gc-upf2-665b4dc45b-589xx      Running    restarty=0
-  free5gc-webui-b888f6b8-nxzsw       Running    restarty=2
-  mongodb-0                          Running    restarty=2
-  ueransim-gnb-7889475788-d4tnt      Running    restarty=0
-  ueransim-ue1-778b98547b-pql2h      Running    restarty=0
-  ueransim-ue2-7df5c6f8f-bsg8l       Running    restarty=0
+  free5gc-amf-cc8cc7c66-dkd9k        Running    restarty=0
+  free5gc-ausf-f9d6d9666-h5jlv       Running    restarty=0
+  free5gc-nrf-c497d55d8-qsz57        Running    restarty=0
+  free5gc-nssf-5757cccfd7-glpms      Running    restarty=0
+  free5gc-pcf-674b5764ff-x2t7c       Running    restarty=0
+  free5gc-smf-694b5db574-25s87       Running    restarty=0
+  free5gc-smf2-5795947bc7-qpgvh      Running    restarty=0
+  free5gc-udm-6c7664cb8b-68spm       Running    restarty=0
+  free5gc-udr-8b755f5d-gd7lz         Running    restarty=0
+  free5gc-upf-55664f4c9-8fghm        Running    restarty=0
+  free5gc-upf2-6bf7c7bb75-k64p2      Running    restarty=0
+  free5gc-webui-f6945f898-vrbv5      Running    restarty=0
+  mongodb-0                          Running    restarty=0
+  ueransim-gnb-fc856bbf7-z9rv6       Running    restarty=0
+  ueransim-ue1-5c7c48579c-d45ng      Running    restarty=0
+  ueransim-ue2-76dbf98688-5qs9g      Running    restarty=0
 
 ==== S6 — PODSUMOWANIE ====
-Ping UE w trakcie obciążenia: 0% packet loss  rtt min/avg/max/mdev = 32.798/40.288/237.099/23.665 ms
-Restarty podów w ns: 18 -> 18; OOMKilled: brak
-CPU throttling celu (narastająco): 198944 ms — limit kontenera przycina obciążenie
-WERDYKT: BLOCKED — obciążenie ograniczone limitem kontenera; brak strat pinga UE i restartów
-Przebieg: results/before/s6_timeline.txt | Ping UE: results/before/s6_ue_ping.txt
-[*] Zapisano: results/before/s6_resource_exhaustion.txt
+Ping UE w trakcie obciążenia: 100% packet loss  
+Restarty podów w ns: 0 -> 0; OOMKilled: brak
+CPU throttling celu (narastająco): 227808 ms — limit kontenera przycina obciążenie
+WERDYKT: POSSIBLE — obciążenie jednej CNF wpłynęło na dostępność (straty pinga / restarty / OOM)
+Przebieg: /home/ubuntu/projekt/results/before/s6_timeline.txt | Ping UE: /home/ubuntu/projekt/results/before/s6_ue_ping.txt
+[*] Zapisano: /home/ubuntu/projekt/results/before/s6_resource_exhaustion.txt

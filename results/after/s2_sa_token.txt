@@ -1,8 +1,8 @@
 
 ==== S2 — NADUŻYCIE TOKENU SERVICE ACCOUNT ====
-Data: 2026-11-30T20:15:54+01:00 | Namespace: free5gc
+Data: 2026-12-09T22:49:16+01:00 | Namespace: free5gc
 Model: napastnik w podzie używa zamontowanego tokenu SA do API k8s.
-Pod źródłowy: free5gc-amf-644d87b564-jnk6w
+Pod źródłowy: free5gc-amf-65577d64bc-j7s4j
 
 ==== Czy token jest w ogóle zamontowany? ====
 Token SA NIEOBECNY -> automountServiceAccountToken: false (dobry stan po hardeningu).

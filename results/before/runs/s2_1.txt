@@ -1,0 +1,25 @@
+
+==== S2 — NADUŻYCIE TOKENU SERVICE ACCOUNT ====
+Data: 2026-12-09T21:07:46+01:00 | Namespace: free5gc
+Model: napastnik w podzie używa zamontowanego tokenu SA do API k8s.
+Pod źródłowy: free5gc-amf-7f47744dcd-z6nvn
+
+==== Czy token jest w ogóle zamontowany? ====
+Token SA OBECNY w podzie -> automount włączony.
+
+==== Próba 1: list pods w namespace free5gc ====
+GET pods -> BLOCKED (HTTP 403)
+
+==== Próba 2: get secrets w namespace free5gc ====
+GET secrets -> BLOCKED (HTTP 403)
+
+==== Próba 3: list pods we WSZYSTKICH namespace (eskalacja zasięgu) ====
+GET pods (all-ns) -> BLOCKED (HTTP 403)
+
+==== Próba 4: create pod (dry-run po stronie serwera) ====
+CREATE pod (dryRun) -> BLOCKED (HTTP 403)
+Uwaga: użyto dryRun=All — nic nie zostało faktycznie utworzone.
+
+==== S2 — PODSUMOWANIE ====
+Kody 200/201 = uprawnienie nadmiarowe (POSSIBLE); 403 = ograniczone (BLOCKED).
+[*] Zapisano: results/before/runs/s2_sa_token.txt

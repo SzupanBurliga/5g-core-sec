@@ -4,12 +4,12 @@ Legenda: OK = połączenie zestawione, REFUSED = sieć przepuszcza, port zamkni�
          BLOCKED = timeout / brak odpowiedzi (drop, np. NetworkPolicy)
 
 ŹRÓDŁO  CEL                          PORT   WYNIK
-amf        nrf(10.244.0.32)             8000   OK
-amf        smf(10.244.0.46)             8000   OK
-amf        upf(10.244.0.44)             8000   BLOCKED
-amf        ausf(10.244.0.35)            8000   OK
-amf        udm(10.244.0.39)             8000   OK
-amf        udr(10.244.0.40)             8000   BLOCKED
-amf        nssf(10.244.0.34)            8000   OK
-amf        pcf(10.244.0.36)             8000   OK
+amf        nrf(10.244.0.52)             8000   OK
+amf        smf(10.244.0.66)             8000   OK
+amf        upf(10.244.0.64)             8000   BLOCKED
+amf        ausf(10.244.0.57)            8000   OK
+amf        udm(10.244.0.61)             8000   OK
+amf        udr(10.244.0.54)             8000   BLOCKED
+amf        nssf(10.244.0.58)            8000   OK
+amf        pcf(10.244.0.55)             8000   OK
 amf        mongodb(10.105.67.28)        27017  BLOCKED

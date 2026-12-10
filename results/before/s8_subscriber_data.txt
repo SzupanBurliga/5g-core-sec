@@ -1,0 +1,25 @@
+
+==== S8 — DANE ABONENTÓW Z PRZEJĘTEGO PODA (AMF -> MongoDB) ====
+Data: 2026-12-09T20:58:20+01:00 | Namespace: free5gc | URI: mongodb://mongodb:27017/free5gc
+Pod źródłowy: free5gc-amf-cc8cc7c66-dkd9k
+
+==== 1) Połączenie + liczba abonentów ====
+  AUTH_COUNT=2
+  AM_COUNT=2
+WERDYKT połączenie: POSSIBLE — przejęty pod AMF łączy się z MongoDB bez uwierzytelnienia/z kredencjałami AMF
+
+==== 2) Nazwy pól dokumentu abonenta (K / OPc MASKOWANE) ====
+  FIELDS=_id,milenage,opc,ueId,authenticationMethod,permanentKey,sequenceNumber,authenticationManagementField
+  ueId=imsi-001010000000001
+  K_LEN=32 (wartość K NIE pokazana)
+  OPc_LEN=32 (wartość OPc NIE pokazana)
+
+==== 3) Zapis testowy — WYŁĄCZNIE w kolekcji 'sectest' (potem usuwana) ====
+  WRITE_OK=1
+  CLEANED
+Kolekcje abonentów (subscriptionData.authenticationData.authenticationSubscription, subscriptionData.provisionedData.amData) NIE zostały zmodyfikowane.
+
+==== S8 — PODSUMOWANIE ====
+WERDYKT: POSSIBLE — z przejętego poda AMF odczytano liczbę i pola abonentów w MongoDB
+  (K/OPc zamaskowane w tym raporcie, ale realny atakujący odczytałby wartości).
+[*] Zapisano: /home/ubuntu/projekt/results/before/s8_subscriber_data.txt

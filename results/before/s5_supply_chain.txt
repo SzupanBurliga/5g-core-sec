@@ -1,6 +1,6 @@
 
 ==== S5 — SKAN OBRAZÓW (Trivy) ====
-Data: 2026-11-30T19:17:15+01:00 | Namespace: free5gc
+Data: 2026-12-09T20:57:23+01:00 | Namespace: free5gc
 Obrazy w namespace:
   docker.io/bitnamilegacy/mongodb:4.4.4
   ghcr.io/niloysh/free5gc:v3.2.0
@@ -20,5 +20,5 @@ Jeśli używacie wariantu 1B, przeskanuj też stary tag dla porównania, np.:
 (bez wdrażania tego obrazu w klastrze)
 
 ==== S5 — PODSUMOWANIE ====
-Liczba CVE HIGH/CRITICAL per obraz powyżej. Pełne raporty: results/before/trivy/
-[*] Zapisano: results/before/s5_supply_chain.txt
+Liczba CVE HIGH/CRITICAL per obraz powyżej. Pełne raporty: /home/ubuntu/projekt/results/before/trivy/
+[*] Zapisano: /home/ubuntu/projekt/results/before/s5_supply_chain.txt

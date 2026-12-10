@@ -259,7 +259,7 @@
                                                   [/version/]                            []               [get]
                                                   [/version]                             []               [get]
                                                   [/version]                             []               [get]
-  secrets                                         []                                     [mongodb]        [get]
+  secrets                                         []                                     [mongodb-cred]   [get]
 
 --- SA: sa-upf ---
   Resources                                       Non-Resource URLs                      Resource Names   Verbs
@@ -315,19 +315,19 @@
 
 
 ==== Montowanie tokenu SA w podach ====
-  free5gc-amf-644d87b564-jnk6w             brak
-  free5gc-ausf-849cd774d7-jj7nh            brak
-  free5gc-nrf-79c7b4fcc9-dh2tw             brak
-  free5gc-nssf-58f5c7584b-bvlkp            brak
-  free5gc-pcf-59d46f979-bw8jh              brak
-  free5gc-smf-577df7f46d-vg5zk             brak
-  free5gc-smf2-6948f7fbb7-sp468            brak
-  free5gc-udm-5489c68cf4-mnpzt             brak
-  free5gc-udr-869dfc7746-l5glz             brak
-  free5gc-upf-7b45bcd5d6-9t29h             brak
-  free5gc-upf2-6579bcfb5-8fdsc             brak
-  free5gc-webui-58978bfc8c-nnmqs           brak
+  free5gc-amf-65577d64bc-j7s4j             brak
+  free5gc-ausf-79cb5f7f68-xcrmd            brak
+  free5gc-nrf-5cfdffb86f-7krgb             brak
+  free5gc-nssf-6648bbf7d-njqrt             brak
+  free5gc-pcf-547bc86fc5-khnjf             brak
+  free5gc-smf-fb768d699-hpvvq              brak
+  free5gc-smf2-54df94b6f4-ggr86            brak
+  free5gc-udm-577f7f77f9-vbr5r             brak
+  free5gc-udr-6bb57796f5-q2cz4             brak
+  free5gc-upf-586bfd4ffc-44zkj             brak
+  free5gc-upf2-6496584b4f-z8prp            brak
+  free5gc-webui-5584f558c8-btwsk           brak
   mongodb-0                                brak
-  ueransim-gnb-6556b986f5-pdvw5            brak
-  ueransim-ue1-768f685fbb-fvqk2            brak
-  ueransim-ue2-56788954d7-wm2gs            brak
+  ueransim-gnb-779b4cf657-ns2gc            brak
+  ueransim-ue1-58959d6cbd-dn8tv            brak
+  ueransim-ue2-d7cc8ffd5-rq8j5             brak

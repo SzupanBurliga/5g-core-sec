@@ -54,19 +54,19 @@
 
 
 ==== Montowanie tokenu SA w podach ====
-  free5gc-amf-cfcb7f55-fz9hb               TOKEN-OBECNY
-  free5gc-ausf-6f7bfc5979-k495d            TOKEN-OBECNY
-  free5gc-nrf-bc49487dd-x6t9x              TOKEN-OBECNY
-  free5gc-nssf-7cf756f78d-7bbkx            TOKEN-OBECNY
-  free5gc-pcf-5c766cd669-bq4sr             TOKEN-OBECNY
-  free5gc-smf-8d8896b49-cwsg7              TOKEN-OBECNY
-  free5gc-smf2-67f4bbd76d-ww49c            TOKEN-OBECNY
-  free5gc-udm-df5bd65dc-tzzvz              TOKEN-OBECNY
-  free5gc-udr-57c58cb54f-t6zpp             TOKEN-OBECNY
-  free5gc-upf-988c8b99f-q7qhn              TOKEN-OBECNY
-  free5gc-upf2-697f96c679-swmxq            TOKEN-OBECNY
-  free5gc-webui-b888f6b8-nxzsw             TOKEN-OBECNY
-  mongodb-0                                TOKEN-OBECNY
-  ueransim-gnb-7576854cf6-djdnw            TOKEN-OBECNY
-  ueransim-ue1-c994dbddb-sl6kk             TOKEN-OBECNY
-  ueransim-ue2-7dc9ccdbd4-5tbzm            TOKEN-OBECNY
+  free5gc-amf-cc8cc7c66-dkd9k              TOKEN-OBECNY
+  free5gc-ausf-f9d6d9666-h5jlv             TOKEN-OBECNY
+  free5gc-nrf-c497d55d8-qsz57              TOKEN-OBECNY
+  free5gc-nssf-5757cccfd7-glpms            TOKEN-OBECNY
+  free5gc-pcf-674b5764ff-x2t7c             TOKEN-OBECNY
+  free5gc-smf-694b5db574-25s87             TOKEN-OBECNY
+  free5gc-smf2-5795947bc7-qpgvh            TOKEN-OBECNY
+  free5gc-udm-6c7664cb8b-68spm             TOKEN-OBECNY
+  free5gc-udr-8b755f5d-gd7lz               TOKEN-OBECNY
+  free5gc-upf-55664f4c9-8fghm              TOKEN-OBECNY
+  free5gc-upf2-6bf7c7bb75-k64p2            TOKEN-OBECNY
+  free5gc-webui-f6945f898-vrbv5            TOKEN-OBECNY
+  mongodb-0                                brak
+  ueransim-gnb-fc856bbf7-z9rv6             TOKEN-OBECNY
+  ueransim-ue1-5c7c48579c-d45ng            TOKEN-OBECNY
+  ueransim-ue2-76dbf98688-5qs9g            TOKEN-OBECNY

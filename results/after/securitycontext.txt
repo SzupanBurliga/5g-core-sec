@@ -1,21 +1,21 @@
 
 ==== securityContext per kontener ====
 POD                                  CONTAINER  PRIV      RUNASNONROOT ROOTFS   CAPS-ADD           HOST
-free5gc-amf-644d87b564-jnk6w         amf        False     -          -        -                  net=False
-free5gc-ausf-849cd774d7-jj7nh        ausf       False     -          -        -                  net=False
-free5gc-nrf-79c7b4fcc9-dh2tw         nrf        False     -          -        -                  net=False
-free5gc-nssf-58f5c7584b-bvlkp        nssf       False     -          -        -                  net=False
-free5gc-pcf-59d46f979-bw8jh          pcf        False     -          -        -                  net=False
-free5gc-smf-577df7f46d-vg5zk         smf        False     -          -        -                  net=False
-free5gc-smf2-6948f7fbb7-sp468        smf        False     -          -        -                  net=False
-free5gc-udm-5489c68cf4-mnpzt         udm        False     -          -        -                  net=False
-free5gc-udr-869dfc7746-l5glz         udr        False     -          -        -                  net=False
-free5gc-upf-7b45bcd5d6-9t29h         upf        False     -          -        NET_ADMIN          net=False
-free5gc-upf2-6579bcfb5-8fdsc         upf        False     -          -        NET_ADMIN          net=False
-free5gc-webui-58978bfc8c-nnmqs       webui      False     -          -        -                  net=False
+free5gc-amf-65577d64bc-j7s4j         amf        False     -          -        -                  net=False
+free5gc-ausf-79cb5f7f68-xcrmd        ausf       False     -          -        -                  net=False
+free5gc-nrf-5cfdffb86f-7krgb         nrf        False     -          -        -                  net=False
+free5gc-nssf-6648bbf7d-njqrt         nssf       False     -          -        -                  net=False
+free5gc-pcf-547bc86fc5-khnjf         pcf        False     -          -        -                  net=False
+free5gc-smf-fb768d699-hpvvq          smf        False     -          -        -                  net=False
+free5gc-smf2-54df94b6f4-ggr86        smf        False     -          -        -                  net=False
+free5gc-udm-577f7f77f9-vbr5r         udm        False     -          -        -                  net=False
+free5gc-udr-6bb57796f5-q2cz4         udr        False     -          -        -                  net=False
+free5gc-upf-586bfd4ffc-44zkj         upf        False     -          -        NET_ADMIN          net=False
+free5gc-upf2-6496584b4f-z8prp        upf        False     -          -        NET_ADMIN          net=False
+free5gc-webui-5584f558c8-btwsk       webui      False     -          -        -                  net=False
 mongodb-0                            mongodb    False     True       -        -                  net=False
-ueransim-gnb-6556b986f5-pdvw5        gnb        False     -          -        NET_ADMIN          net=False
-ueransim-ue1-768f685fbb-fvqk2        ue         False     -          -        NET_ADMIN          net=False
-ueransim-ue2-56788954d7-wm2gs        ue         False     -          -        NET_ADMIN          net=False
+ueransim-gnb-779b4cf657-ns2gc        gnb        False     -          -        NET_ADMIN          net=False
+ueransim-ue1-58959d6cbd-dn8tv        ue         False     -          -        NET_ADMIN          net=False
+ueransim-ue2-d7cc8ffd5-rq8j5         ue         False     -          -        NET_ADMIN          net=False
 
 Uwaga: UPF zwykle wymaga uprawnień do gtp5g (privileged / NET_ADMIN) — traktuj osobno.

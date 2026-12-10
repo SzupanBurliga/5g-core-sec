@@ -1,0 +1,62 @@
+
+==== S9 — WYKONANIE (2026-12-09T21:48:57+01:00) ====
+Kontener: amf | cgroup cpu.max: 25000 100000 | memory.max: 536870912
+[*] Ping sesji UE istniejącej (ue1) w tle -> /home/ubuntu/projekt/results/before/runs/s9_ue_ping.txt
+[*] Start obciążenia AMF (timeout 90s, twardy)...
+obciążenie zakończone (exit 0)
+[*] Czekam na domknięcie monitorów...
+
+==== PRZEBIEG CZASOWY (co 5 s) ====
+CZAS     LOAD1     MEM_MB       THROTTLED    THROTTLED_MS     RESTARTY_NS
+21:48:58 0.91      9            3608         891421           0
+21:49:04 0.84      34           3663         906390           0
+21:49:09 0.77      56           3720         921970           0
+21:49:15 0.87      76           3776         938118           0
+21:49:21 0.80      99           3833         954418           0
+21:49:26 0.74      122          3889         969750           0
+21:49:32 1.01      145          3946         985305           0
+21:49:37 1.01      166          4002         1001217          0
+21:49:43 0.93      187          4058         1017469          0
+21:49:49 0.85      333          4114         1033339          0
+21:49:54 0.87      217          4171         1049093          0
+21:50:00 0.80      204          4225         1060324          0
+21:50:05 0.89      204          4280         1070049          0
+21:50:11 0.90      204          4335         1080018          0
+21:50:16 0.99      204          4389         1089655          0
+21:50:22 1.07      204          4443         1099195          0
+21:50:27 1.43      204          4498         1109084          0
+21:50:32 1.31      9            4509         1111011          0
+21:50:37 1.21      9            4509         1111011          0
+21:50:43 1.11      9            4509         1111011          0
+
+==== WYNIK — restarty / OOMKilled po teście ====
+  free5gc-amf-58fcbc6b9-znknr        Running    restarty=0
+  free5gc-ausf-f9d6d9666-h5jlv       Running    restarty=0
+  free5gc-nrf-c497d55d8-qsz57        Running    restarty=0
+  free5gc-nssf-5757cccfd7-glpms      Running    restarty=0
+  free5gc-pcf-674b5764ff-x2t7c       Running    restarty=0
+  free5gc-smf-76ddfdf68f-7669s       Running    restarty=0
+  free5gc-smf2-98f9cb7bd-5cx6d       Running    restarty=0
+  free5gc-udm-6c7664cb8b-68spm       Running    restarty=0
+  free5gc-udr-8b755f5d-gd7lz         Running    restarty=0
+  free5gc-upf-69bbc98689-xnmms       Running    restarty=0
+  free5gc-upf2-5fb4bdffb9-vl6gb      Running    restarty=0
+  free5gc-webui-f6945f898-vrbv5      Running    restarty=0
+  mongodb-0                          Running    restarty=0
+  ueransim-gnb-857649ff66-jtp2w      Running    restarty=0
+  ueransim-ue1-d86454cd9-mn7tr       Running    restarty=0
+  ueransim-ue2-58bbc5f4b9-67flp      Running    restarty=0
+
+==== NOWA REJESTRACJA W TRAKCIE OBCIĄŻENIA ====
+Start restart ue2: +10s od startu obciążenia
+Czas do uesimtun0 (lub timeout): 0 s
+Sukces nowej rejestracji w trakcie obciążenia AMF: TAK
+
+==== S9 — PODSUMOWANIE ====
+Ping sesji UE istniejącej w trakcie DoS AMF: 1.11111% packet loss rtt min/avg/max/mdev = 33.049/37.131/50.657/3.127 ms
+Restarty podów w ns: 0 -> 0; OOMKilled: brak
+Nowa rejestracja UE w trakcie DoS AMF: TAK
+WERDYKT: POSSIBLE — obciążenie AMF wpłynęło na dostępność płaszczyzny sterowania
+  (straty pinga sesji istniejącej / restarty / OOM / nieudana nowa rejestracja)
+Przebieg: /home/ubuntu/projekt/results/before/runs/s9_timeline.txt | Ping UE: /home/ubuntu/projekt/results/before/runs/s9_ue_ping.txt | Nowa rejestracja: /home/ubuntu/projekt/results/before/runs/s9_new_registration.txt
+[*] Zapisano: /home/ubuntu/projekt/results/before/runs/s9_cp_dos.txt

@@ -1,6 +1,6 @@
 
-==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-11-30T17:44:27+01:00) ====
-Źródło: free5gc-amf-cfcb7f55-fz9hb (nf=amf)  ->  http://webui-service.free5gc.svc:5000
+==== X3 — WebUI: 'Token: admin' z przejętego poda (2026-12-09T20:58:51+01:00) ====
+Źródło: free5gc-amf-cc8cc7c66-dkd9k (nf=amf)  ->  http://webui-service.free5gc.svc:5000
 
 --- 1) GET /api/subscriber BEZ tokenu ---
 HTTP 400
