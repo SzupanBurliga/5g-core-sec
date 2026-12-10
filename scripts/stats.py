@@ -24,12 +24,12 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 METRICS = {
     "ping_rtt_avg_ms":   ("ping",      r"rtt min/avg/max/mdev = [0-9.]+/([0-9.]+)/", "ms"),
     "ping_loss_pct":     ("ping",      r"([0-9.]+)% packet loss", "%"),
-    "iperf_ul_mbps":     ("iperf_ul",  r"([0-9.]+)\s*Mbit/s", "Mbit/s"),
-    "iperf_dl_mbps":     ("iperf_dl",  r"([0-9.]+)\s*Mbit/s", "Mbit/s"),
-    "s6_ue_loss_pct":    ("s6",        r"([0-9.]+)% packet loss", "%"),
-    "s6_ue_rtt_max_ms":  ("s6",        r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
-    "s9_ue_loss_pct":    ("s9",        r"([0-9.]+)% packet loss", "%"),
-    "s9_ue_rtt_max_ms":  ("s9",        r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
+    "iperf_ul_mbps":     ("iperf_ul",  "json:end.sum_received.bits_per_second", "Mbit/s"),
+    "iperf_dl_mbps":     ("iperf_dl",  "json:end.sum_received.bits_per_second", "Mbit/s"),
+    "s6_ue_loss_pct":    ("s6@_ue_ping", r"([0-9.]+)% packet loss", "%"),
+    "s6_ue_rtt_max_ms":  ("s6@_ue_ping", r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
+    "s9_ue_loss_pct":    ("s9@_ue_ping", r"([0-9.]+)% packet loss", "%"),
+    "s9_ue_rtt_max_ms":  ("s9@_ue_ping", r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
 }
 
 
@@ -41,13 +41,25 @@ def collect(state: str, prefix: str, pattern: str):
     """Zwraca listę (nr, wartość) dla plików <prefix>_<nr>.txt (nr != 'warmup')."""
     d = runs_dir(state)
     out = []
-    for path in sorted(glob.glob(os.path.join(d, f"{prefix}_*.txt"))):
-        base = os.path.basename(path)[len(prefix) + 1:-4]
+    prefix, _, suffix = prefix.partition("@")  # "s6@_ue_ping" -> pliki s6_<nr>_ue_ping.txt
+    for path in sorted(glob.glob(os.path.join(d, f"{prefix}_*{suffix}.txt"))):
+        base = os.path.basename(path)[len(prefix) + 1:-4 - len(suffix)]
+        if not re.fullmatch(r"(?:[0-9]+|warmup)(?:_retry)?", base):
+            continue
         if base == "warmup":
             continue
         try:
             text = open(path, encoding="utf-8", errors="replace").read()
         except OSError:
+            continue
+        if pattern.startswith("json:"):
+            try:
+                obj, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+                for key in pattern[5:].split("."):
+                    obj = obj[key]
+                out.append((base, float(obj) / 1e6))
+            except (ValueError, KeyError, TypeError):
+                pass
             continue
         m = re.search(pattern, text)
         if m:

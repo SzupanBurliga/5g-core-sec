@@ -48,7 +48,16 @@ m_dl()    { grep -oE 'DL \(serwer -> UE\): [0-9.]+ Mbit/s' "$1/extra/perf.txt" 2
 m_s6()    { grep -E '^Ping UE w trakcie' "$1/s6_resource_exhaustion.txt" 2>/dev/null | grep -oE '[0-9.]+% packet loss|/[0-9.]+/[0-9.]+/' | awk -F/ 'NF>1{print "max RTT "$3" ms"; next}{print}' | tr '\n' ' '; }
 m_s6r()   { grep -oE 'Restarty podów w ns: [0-9]+ -> [0-9]+; OOMKilled: [a-z]+' "$1/s6_resource_exhaustion.txt" 2>/dev/null | sed 's/Restarty podów w ns: //'; }
 m_kb()    { awk '/checks (PASS|FAIL)/{printf "%s %s ", $1, $3}' "$1/extra/kube-bench-summary.txt" 2>/dev/null; }
-m_cve()   { grep -oE '[0-9]+ CVE CRITICAL' "$1/s5_supply_chain.txt" 2>/dev/null | head -1; }
+m_cve()   {
+	local d="$1/trivy" sum uniq
+	sum="$(grep -oE '[0-9]+ CVE CRITICAL' "$1/s5_supply_chain.txt" 2>/dev/null | head -1 | grep -oE '^[0-9]+')"
+	if command -v jq >/dev/null 2>&1 && ls "$d"/*.json >/dev/null 2>&1; then
+		uniq="$(jq -r '.Results[]?.Vulnerabilities[]? | select(.Severity=="CRITICAL") | .VulnerabilityID' "$d"/*.json 2>/dev/null | sort -u | wc -l)"
+		echo "${sum:-?} (suma po obrazach) / ${uniq} unikalnych"
+	else
+		echo "${sum:-?} (suma po obrazach)"
+	fi
+}
 m_tok()   { grep -cE '^/var/run/secrets|Token SA OBECNY' "$1/s2_sa_token.txt" 2>/dev/null || true; }
 m_s7()    { grep -E '^Rejestracja fałszywego profilu' "$1/s7_nrf_poisoning.txt" 2>/dev/null; }
 m_s8()    { grep -oE 'AUTH_COUNT=[0-9]+' "$1/s8_subscriber_data.txt" 2>/dev/null | head -1; }
@@ -102,6 +111,21 @@ log "Buduję $OUT"
 	mrow "S8: liczba abonentów widoczna z AMF"    m_s8
 	mrow "S9: ping sesji UE w trakcie DoS AMF"    m_s9
 	mrow "S9: nowa rejestracja UE w trakcie DoS"  m_s9reg
+	echo
+	echo "**Definicja CVE:** 'suma po obrazach' = CVE CRITICAL liczone osobno w każdym z 3 obrazów"
+	echo "(ta sama CVE w dwóch obrazach liczy się 2x); 'unikalne' = liczba różnych identyfikatorów CVE."
+	echo
+	echo "## Pomiary powtarzane (mediana [min-max], n) — \`scripts/stats.py\`"
+	echo
+	echo "Różnicę ogłaszamy tylko, gdy zakresy min-max NIE nakładają się; inaczej: brak rozróżnialnej różnicy."
+	echo "Przebieg rozgrzewkowy (\`*_warmup.txt\`) jest zapisany osobno i odrzucony z obliczeń."
+	echo
+	if command -v python3 >/dev/null 2>&1; then python3 -I "${SCRIPT_DIR}/stats.py"; else echo "(brak python3 — uruchom stats.py w VM)"; fi
+	echo
+	echo "## Stabilność werdyktów binarnych (3 przebiegi na stan) — \`scripts/check_stability.sh\`"
+	echo
+	"${SCRIPT_DIR}/check_stability.sh" >/dev/null 2>&1 || true
+	if [ -f "${REPO_ROOT}/results/stability.md" ]; then sed -n '/^| Test/,$p' "${REPO_ROOT}/results/stability.md"; fi
 	echo
 	echo "## Macierz połączeń S3 (wschód-zachód)"
 	echo
