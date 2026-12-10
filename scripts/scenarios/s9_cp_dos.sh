@@ -87,17 +87,18 @@ fi
 NEWREG="${OUT}/s9_new_registration.txt"
 (
 	sleep 10   # start restartu po 10s od startu obciążenia, żeby był realnie "w trakcie"
+	OLD_UE2="$(pod_by_selector "app=ueransim,component=ue,name=ue2" 2>/dev/null)"
 	t0=$(date +%s)
 	kubectl rollout restart -n "$NS" deploy/ueransim-ue2 >/dev/null 2>&1
 	ok_reg=0
-	tries=$(( (DURATION - 5) / 3 ))
-	[ "$tries" -lt 5 ] && tries=5
+	tries=$(( DURATION - 5 ))
+	[ "$tries" -lt 10 ] && tries=10
 	for _ in $(seq 1 "$tries"); do
 		UE2="$(pod_by_selector "app=ueransim,component=ue,name=ue2" 2>/dev/null)"
-		if [ -n "$UE2" ] && kubectl exec -n "$NS" "$UE2" -- ip link show uesimtun0 >/dev/null 2>&1; then
+		if [ -n "$UE2" ] && [ "$UE2" != "$OLD_UE2" ] && kubectl exec -n "$NS" "$UE2" -- ip link show uesimtun0 >/dev/null 2>&1; then
 			ok_reg=1; break
 		fi
-		sleep 3
+		sleep 1
 	done
 	t1=$(date +%s)
 	{

@@ -98,6 +98,7 @@ else
 		kubectl delete pod -n perf -l app=iperf3-server --wait=true >/dev/null 2>&1
 		kubectl rollout status -n perf deploy/iperf3-server --timeout=120s >/dev/null 2>&1
 		SRV="$(kubectl get pod -n perf -l app=iperf3-server -o jsonpath='{.items[0].status.podIP}' 2>/dev/null)"
+		sleep 3  # po Ready serwer potrafi jeszcze odmówić połączenia (Connection refused w DL #4 po)
 		kubectl debug -n "$NS" "$UE" -c "$name" --image=docker.io/nicolaka/netshoot:v0.14 --profile=general -- \
 			sh -c "echo '##UL'; timeout 40 iperf3 -c $SRV -B $UEIP -t 10 -J; echo '##DL'; timeout 40 iperf3 -c $SRV -B $UEIP -t 10 -R -J" >/dev/null 2>&1
 		local tries=40
@@ -114,14 +115,15 @@ else
 		{ echo "$ul"; echo "$ul" | jq -r '"SUMMARY: \((.end.sum_received.bits_per_second/1e6*100|round)/100) Mbit/s"' 2>/dev/null; } > "${RUNS}/iperf_ul_${tag}.txt"
 		{ echo "$dl"; echo "$dl" | jq -r '"SUMMARY: \((.end.sum_received.bits_per_second/1e6*100|round)/100) Mbit/s"' 2>/dev/null; } > "${RUNS}/iperf_dl_${tag}.txt"
 	}
-	run_iperf warmup
-	for i in $(seq 1 10); do run_iperf "$i"; log "iperf3 run $i/10 zapisany"; done
+	# IPERF_TAGS="4 7" — powtórz tylko wskazane przebiegi (po przeniesieniu nieudanych plików na bok).
+	[ -z "${IPERF_TAGS:-}" ] && run_iperf warmup
+	for i in ${IPERF_TAGS:-$(seq 1 10)}; do run_iperf "$i"; log "iperf3 run $i/10 zapisany"; done
 fi
 fi
 
 ### 3) S6 — SMF, 5x90s #########################################################
 section "S6 (5x 90s, SMF)"
-want s6 && for i in $(seq 1 5); do
+want s6 && for i in ${S6_RUNS:-$(seq 1 5)}; do
 	node_load > "${RUNS}/s6_${i}_nodeload.txt"
 	"${SCRIPT_DIR}/scenarios/s6_resource_exhaustion.sh" --out "$RUNS" --yes --target smf --timeout 90 >/dev/null 2>&1
 	tag="$i"
@@ -134,7 +136,7 @@ done
 
 ### 4) S9 — AMF, 5x90s #########################################################
 section "S9 (5x 90s, AMF)"
-want s9 && for i in $(seq 1 5); do
+want s9 && for i in ${S9_RUNS:-$(seq 1 5)}; do
 	node_load > "${RUNS}/s9_${i}_nodeload.txt"
 	"${SCRIPT_DIR}/scenarios/s9_cp_dos.sh" --out "$RUNS" --yes --timeout 90 >/dev/null 2>&1
 	tag="$i"

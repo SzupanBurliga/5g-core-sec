@@ -30,6 +30,8 @@ METRICS = {
     "s6_ue_rtt_max_ms":  ("s6@_ue_ping", r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
     "s9_ue_loss_pct":    ("s9@_ue_ping", r"([0-9.]+)% packet loss", "%"),
     "s9_ue_rtt_max_ms":  ("s9@_ue_ping", r"rtt min/avg/max/mdev = [0-9.]+/[0-9.]+/([0-9.]+)/", "ms"),
+    "s9_new_reg_time_s": ("s9@_new_registration", r"Czas do uesimtun0 \(lub timeout\): ([0-9.]+) s", "s"),
+    "reg_baseline_time_s": ("reg_baseline", r"Czas do uesimtun0 \(lub timeout\): ([0-9.]+) s", "s"),
 }
 
 
@@ -37,10 +39,15 @@ def runs_dir(state: str) -> str:
     return os.path.join(REPO_ROOT, "results", state, "runs")
 
 
+FAILED = {}  # (stan, prefix) -> liczba przebiegów iperf3 zakończonych błędem (nie wchodzą do statystyk)
+
+
 def collect(state: str, prefix: str, pattern: str):
     """Zwraca listę (nr, wartość) dla plików <prefix>_<nr>.txt (nr != 'warmup')."""
     d = runs_dir(state)
     out = []
+    prefix0 = prefix
+    FAILED[(state, prefix0)] = 0
     prefix, _, suffix = prefix.partition("@")  # "s6@_ue_ping" -> pliki s6_<nr>_ue_ping.txt
     for path in sorted(glob.glob(os.path.join(d, f"{prefix}_*{suffix}.txt"))):
         base = os.path.basename(path)[len(prefix) + 1:-4 - len(suffix)]
@@ -55,6 +62,9 @@ def collect(state: str, prefix: str, pattern: str):
         if pattern.startswith("json:"):
             try:
                 obj, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+                if obj.get("error"):
+                    FAILED[(state, prefix0)] = FAILED.get((state, prefix0), 0) + 1
+                    continue
                 for key in pattern[5:].split("."):
                     obj = obj[key]
                 out.append((base, float(obj) / 1e6))
@@ -106,7 +116,9 @@ def main():
         before = summarize(collect("before", prefix, pattern))
         after = summarize(collect("after", prefix, pattern))
         overlap = ranges_overlap(before, after)
-        result[name] = {"unit": unit, "before": before, "after": after, "overlap": overlap}
+        fb, fa = FAILED.get(("before", prefix), 0), FAILED.get(("after", prefix), 0)
+        result[name] = {"unit": unit, "before": before, "after": after, "overlap": overlap,
+                        "failed_before": fb, "failed_after": fa}
 
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -115,9 +127,11 @@ def main():
     print("| Metryka | Przed (mediana [min-max], n) | Po (mediana [min-max], n) | Wniosek |")
     print("| --- | --- | --- | --- |")
     for name, d in result.items():
-        before_cell = fmt_cell(d["before"], d["unit"])
-        after_cell = fmt_cell(d["after"], d["unit"])
-        if d["overlap"] is None:
+        before_cell = fmt_cell(d["before"], d["unit"]) + (f" (+{d['failed_before']} nieudanych)" if d["failed_before"] else "")
+        after_cell = fmt_cell(d["after"], d["unit"]) + (f" (+{d['failed_after']} nieudanych)" if d["failed_after"] else "")
+        if d["failed_before"] or d["failed_after"]:
+            concl = "porównanie NIEWIARYGODNE: przebiegi zakończone błędem (zawieszenie iperf3), liczą się osobno"
+        elif d["overlap"] is None:
             concl = "brak danych w co najmniej jednym stanie"
         elif d["overlap"]:
             concl = "brak rozróżnialnej różnicy (zakresy min-max nakładają się)"

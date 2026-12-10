@@ -38,6 +38,22 @@ row() {
 		"$(state "$af")" "$(verdicts "$af")" "$mech" "$impact" "results/*/${file}"
 }
 
+# Wiersz z serii powtórzeń (S6, S9): werdykty z results/<stan>/runs/<prefix>_<nr>.txt (nr 1-5).
+run_counts() {
+	local dir="$1" p="$2" b=0 x=0 f
+	for f in "$dir"/runs/${p}_[0-9].txt; do
+		[ -f "$f" ] || continue
+		grep -q '^WERDYKT: POSSIBLE' "$f" && x=$((x+1))
+		grep -q '^WERDYKT: BLOCKED' "$f" && b=$((b+1))
+	done
+	echo "BLOCKED ${b}/$((b+x)), POSSIBLE ${x}/$((b+x))"
+}
+row_runs() {
+	local label="$1" p="$2" mech="$3" impact="$4" bs as
+	bs="$(run_counts "$BEFORE" "$p")"; as="$(run_counts "$AFTER" "$p")"
+	printf '| %s | %s | %s | %s | %s | `results/*/runs/%s_*.txt` |\n' "$label" "$bs" "$as" "$mech" "$impact" "$p"
+}
+
 # Pojedyncza metryka: ekstrakcja z pliku przez sed/awk -> komórka.
 m_s3()    { grep -oE 'OK=[0-9]+ +REF=[0-9]+ +BLK=[0-9]+' "$1/s3_east_west.txt" 2>/dev/null | head -1 | tr -s ' '; }
 m_mongo() { grep -E '^WERDYKT MongoDB' "$1/s3_east_west.txt" 2>/dev/null | sed -e 's/^WERDYKT MongoDB: //' -e 's/ — dostęp do bazy abonentów z NF, które jej nie używają:/: z/' -e 's/ — baza osiągalna tylko z /: tylko /'; }
@@ -84,10 +100,10 @@ log "Buduję $OUT"
 	row "S3 — ruch między CNF"          "s3_east_west.txt"               "NetworkPolicy default-deny + allow (01,02)" "Przejęta CNF atakuje bezpośrednio inne NF i MongoDB (ruch wschód-zachód)"
 	row "S4 — odczyt secrets"           "s4_secrets.txt"                 "enableServiceLinks:false, RBAC secrets (06); Mongo bez auth" "Wyciek URI/hasła MongoDB -> dostęp do całej bazy abonentów"
 	row "S5 — łańcuch dostaw"           "s5_supply_chain.txt"            "poza k8s: aktualizacja obrazów / skan w CI" "CVE w obrazach NF -> potencjalny RCE w płaszczyźnie sterowania/danych"
-	row "S6 — wyczerpanie zasobów"      "s6_resource_exhaustion.txt"     "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie SMF -> utrata nowych sesji PDU dla całej sieci"
+	row_runs "S6 — wyczerpanie zasobów (SMF, n=5)" s6 "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie SMF -> utrata nowych sesji PDU dla całej sieci"
 	row "S7 — zatrucie NRF"             "s7_nrf_poisoning.txt"           "brak w 01-06; poza k8s: OAuth2 NRF (free5GC Config)" "Fałszywy profil NF w discovery -> MITM/DoS logiczny (AMF kieruje ruch SBI do atakującego)"
 	row "S8 — dane abonentów (Mongo)"   "s8_subscriber_data.txt"         "uwierzytelnianie MongoDB + Secret jako plik (07)" "Odczyt K/OPc wszystkich abonentów -> klonowanie tożsamości w sieci"
-	row "S9 — DoS płaszczyzny sterowania (AMF)" "s9_cp_dos.txt"           "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie AMF -> blokada rejestracji/mobilności WSZYSTKICH UE w sieci"
+	row_runs "S9 — DoS płaszczyzny sterowania (AMF, n=5)" s9 "limity kontenera + LimitRange/ResourceQuota (05)" "Przeciążenie AMF -> blokada rejestracji/mobilności WSZYSTKICH UE w sieci"
 	row "S10 — Multus N4 a NetworkPolicy" "s10_multus_reach.txt"         "ograniczenie architektoniczne (Multus poza Calico)" "Ruch PFCP (N4) niewidoczny dla NetworkPolicy -> hardening namespace'u nie chroni N2/N3/N4"
 	row "X1 — Trivy CRIT/HIGH"          "extra/trivy.txt"                "poza k8s (obrazy)" "Patrz S5"
 	row "X2 — kube-bench CIS"           "extra/kube-bench-summary.txt"   "poza zakresem 01-06 (węzeł/control plane)" "Słaba konfiguracja control plane -> ryzyko eskalacji poza namespace free5gc"
@@ -102,15 +118,8 @@ log "Buduję $OUT"
 	mrow "S3: komórki macierzy E-W"               m_s3
 	mrow "S3: MongoDB z NF, które jej nie używają" m_mongo
 	mrow "S5: unikalne CVE CRITICAL"              m_cve
-	mrow "S6: ping UE w trakcie obciążenia SMF"  m_s6
-	mrow "S6: restarty w ns / OOMKilled"          m_s6r
 	mrow "X2: kube-bench PASS/FAIL"               m_kb
-	mrow "X4: ping UE->8.8.8.8 (20 pakietów)"     m_rtt
-	mrow "X4: iperf3 UL (UE->serwer)"             m_ul
-	mrow "X4: iperf3 DL (serwer->UE)"             m_dl
 	mrow "S8: liczba abonentów widoczna z AMF"    m_s8
-	mrow "S9: ping sesji UE w trakcie DoS AMF"    m_s9
-	mrow "S9: nowa rejestracja UE w trakcie DoS"  m_s9reg
 	echo
 	echo "**Definicja CVE:** 'suma po obrazach' = CVE CRITICAL liczone osobno w każdym z 3 obrazów"
 	echo "(ta sama CVE w dwóch obrazach liczy się 2x); 'unikalne' = liczba różnych identyfikatorów CVE."
@@ -147,16 +156,20 @@ log "Buduję $OUT"
 	echo "- **UPF/gNB/UE a Pod Security:** dry-run \`enforce=baseline\` odrzuca UPF (NET_ADMIN, sysctl"
 	echo "  ip_forward), gNB i UE (NET_ADMIN). PSA nie ma wyjątków per pod, więc wspólny namespace ma"
 	echo "  tylko \`warn/audit=restricted\`; securityContext nałożony na NF płaszczyzny sterowania."
-	echo "- **UPF egress dowolny** (N6). **MongoDB bez uwierzytelnienia** (upstream) — 06 nie ma czego"
-	echo "  chronić; zalecenie: auth + Secret jako plik."
+	echo "- **UPF egress dowolny** (N6). **MongoDB domyślnie bez uwierzytelnienia** (upstream; włączone w 07, wcześniej 06 nie miało czego"
+	echo "  chronić)."
 	echo "- **S5/X1/X2** dotyczą obrazów i węzła — hardening namespace'u ich nie zmienia (oczekiwane)."
-	if [ -f "${AFTER}/s6_run1_resource_exhaustion.txt" ]; then
-		echo "- **S6 'po' — dwa przebiegi:** przebieg 1 (\`results/after/s6_run1_*\`, w ramach run.sh tuż po X4):"
-		echo "  UE zgubił łącze radiowe RLS z gNB (\`Radio link failure\`) 2 s PRZED startem obciążenia → 100% strat"
-		echo "  pinga, 0 restartów; przyczyna niepotwierdzona (X4 powtórzony osobno łącza nie zrywa). Przebieg 2"
-		echo "  (osobno): $(grep -E '^WERDYKT' "${AFTER}/s6_resource_exhaustion.txt" | cut -c1-60) — w tabeli."
-		echo "  SMF miał limit 250m/512Mi już przed hardeningiem, więc 05 nie zmienia wyniku S6 dla SMF."
-	fi
+	echo "- **S6/S9 (DoS wyczerpaniem zasobów) — bez rozróżnialnej zmiany po hardeningu:** SMF i AMF miały limit"
+	echo "  250m/512Mi już przed 05, więc stress-ng jest ucinany przez cgroup w obu stanach (S6: BLOCKED 5/5 w obu;"
+	echo "  S9: BLOCKED 4/5 w obu, jedyne POSSIBLE to 1 zgubiony pakiet z 90). Nowa rejestracja UE w trakcie DoS AMF trwa"
+	echo "  3-4 s lub 33-34 s, tak samo jak bez obciążenia (kontrola reg_baseline). Zalecenie: limity są potrzebne, ale"
+	echo "  tu zapewnia je już upstream — nasz wkład to LimitRange/ResourceQuota na poziomie namespace."
+	echo "- **S6 run 1 (100% strat) = artefakt pomiaru:** łącze UE było martwe przed startem obciążenia; występuje tylko, gdy"
+	echo "  S6 idzie bezpośrednio po serii iperf3 (n=4), osobno 0% (n=2). Przebiegi unieważnione w \`runs/invalid_*\`."
+	echo "- **iperf3 (X4) przed hardeningiem:** zawieszenia strumienia (UL n=2, DL n=1 poprawnych z 10) — przepustowość"
+	echo "  przed/po NIE jest porównywalna; nie ogłaszamy różnicy."
+	echo "- **S4/07:** hasło Mongo nadal czytelne w configmapie NF używających bazy (UDR/NRF/PCF); auth w Mongo zamyka S8, nie S4."
+	echo "- **Krok 08:** tylko sonda PSA (\`results/after/step08_psa_probe.txt\`), bez migracji UPF/gNB/UE; PSA enforce=baseline nie jest włączone w \`free5gc\`."
 	echo "- Szczegóły prób i poprawek: \`docs/setup-notes.md\` (Trade-offy hardeningu)."
 } > "$OUT"
 

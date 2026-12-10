@@ -199,13 +199,13 @@ patch_07() {
 		if (db.getUser('${root_user}') == null) {
 			db.createUser({user:'${root_user}', pwd:'${root_pass}', roles:[{role:'root', db:'admin'}]});
 			print('root utworzony');
-		} else { print('root już istnieje'); }
+		} else { db.changeUserPassword('${root_user}', '${root_pass}'); print('root już istniał — hasło zaktualizowane'); }
 	" || { err "  Nie udało się utworzyć użytkownika root — przerywam 07 (auth NIE włączone)."; return 1; }
 	kubectl exec -n "$NS" mongodb-0 -- mongo --quiet free5gc --eval "
 		if (db.getUser('${app_user}') == null) {
 			db.createUser({user:'${app_user}', pwd:'${app_pass}', roles:[{role:'readWrite', db:'free5gc'}]});
 			print('${app_user} utworzony');
-		} else { print('${app_user} już istnieje'); }
+		} else { db.changeUserPassword('${app_user}', '${app_pass}'); print('${app_user} już istniał — hasło zaktualizowane'); }
 	" || { err "  Nie udało się utworzyć ${app_user} — przerywam 07 (auth NIE włączone)."; return 1; }
 
 	# 2) Włącz --auth w mongod (dopiero teraz — użytkownicy już istnieją w danych, które auth nie resetuje).
