@@ -214,3 +214,61 @@ CoreDNS i NetworkPolicy-programming (Canal/Felix) stawały się na kilka minut
 niewiarygodne (np. `nc -z amf-namf 8000` z już-stabilnego poda timeoutował) —
 rozwiązanie: restartować deploymenty NF **pojedynczo/w małych grupach**, nie
 wszystkie naraz, zwłaszcza po stanie z podwyższonym zużyciem CPU.
+
+## Kampanie powtórzeń 2026-12-09/10: wyniki, anomalie, niepewności
+
+Metodyka: `scripts/campaign.sh <stan> --yes [--only ping|iperf|s6|s9]` (ping 10x20 pkt, iperf3 UL/DL
+10x10 s, S6/S9 5x90 s, każdy przebieg osobno w `results/<stan>/runs/`, przed serią 1 warmup),
+`scripts/repeat_binary.sh <stan>` (S1-S5, S7, S8, X3 po 3x), `scripts/reg_baseline.sh` (kontrola
+rejestracji UE bez obciążenia), `scripts/stats.py` (mediana [min-max], n; różnicę ogłaszamy tylko
+przy rozłącznych zakresach). Przebiegi unieważnione zostają na dysku w podkatalogach
+`runs/invalid_*`, `runs/iperf_attempt*`, `runs/s9_attempt1_*` (nic nie nadpisywano).
+
+**Awaria hosta (Multipass, 2026-12-10).** Usługa Windows `Multipass` padała zaraz po starcie: próba
+wznowienia VM z `SavedState.vmrs` kończyła się HCS `0x80048015` (daemon umierał, klient: "cannot
+connect to the multipass socket"). Naprawa: zapis stanu przeniesiony do
+`C:\ProgramData\Multipass\backup-resume-fail\`, `state` w `multipassd-vm-instances.json` 4 -> 1
+(kopia `.orig` obok), zimny start. Profilaktyka: `multipass stop free5gc` przed wyłączeniem laptopa.
+
+**Anomalia S6 run 1 (100% strat, "Radio link failure" przed obciążeniem).** Powtórzyła się w obu stanach:
+4 z 4 przebiegów S6 run 1 wykonanych BEZPOŚREDNIO po serii iperf3 (przed: 3 próby, po: 1) miało 100% strat od
+pierwszego pakietu; łącze wracało dopiero po `restart-ran`. Ten sam przebieg wykonany osobno (bez poprzedzającej
+serii iperf3) dał 0% strat w obu stanach (n=2). Wniosek: **przyczyną nie jest obciążenie SMF ani hardening**
+(łącze było martwe, zanim ruszył stress), skorelowana jest z poprzedzającą serią iperf3, w której klienty są
+ubijane przez `timeout` po zawieszeniu. **Mechanizm niepotwierdzony** (n=4 po zawieszonym iperf3, n=2 bez).
+Przebiegi z martwym łączem zarchiwizowane w `runs/invalid_link_down_*`; w statystykach S6: n=5 w obu stanach.
+
+**"Max RTT 1.9 s po hardeningu".** Nie powtórzyło się: w S6+S9 po hardeningu (n=10 ważnych + 5 zarchiwizowanych) maks. RTT
+to 317 ms, przed hardeningiem 126 ms; pojedyncze skoki (200-317 ms) występują w obu stanach. 1.9 s: **niepotwierdzone**.
+
+**iperf3: zawieszanie strumienia.** Serwer iperf3 (jeden pod) potrafi zawiesić się na strumieniu 0 bit/s i blokuje
+kolejne klienty (puste przebiegi). Poprawka w `campaign.sh`: świeży pod serwera przed każdym przebiegiem + `timeout 40`.
+Wynik: po hardeningu 10/10 poprawnych (UL 103.3 [98.9-107.5], DL 104.6 [103.6-105.2] Mbit/s), przed hardeningiem
+tylko UL n=2, DL n=1 poprawnych na 10 (trzy niezależne serie, zawsze zawieszenie od 2.-3. przebiegu).
+**Przyczyna nieustalona**, więc porównanie przepustowości przed/po jest NIEWIARYGODNE i nie ogłaszamy różnicy
+(stats.py oznacza to wprost). Pojedyncze przebiegi z 2026-11-30: przed UL 128.7 / DL 103.6, po UL 106.6 / DL 105.0 Mbit/s.
+
+**S9, błąd pomiaru "nowej rejestracji" (naprawiony).** Pierwsza wersja mierzyła stary pod `ue2` (jeszcze z
+`uesimtun0`), stąd "0 s, TAK" w 8/10 przebiegów. Teraz skrypt czeka na NOWY pod; stare pliki w
+`runs/s9_attempt1_invalid_registration_measure/`. Wynik (n=5/stan): czas rejestracji dwumodalny, 3-4 s albo 33-34 s,
+identycznie jak bez obciążenia (`reg_baseline`: przed 3-33 s, po 2-34 s) — DoS AMF przy limicie 250m/512Mi nie
+jest rozróżnialny od braku ataku. Sukces rejestracji 5/5 w obu stanach. Werdykt S9 niestabilny przez 1 zgubiony ping
+(BLOCKED 4/5 przed i po). Skąd 33 s (prawdopodobnie timer ponowienia w UERANSIM/AMF): niezbadane.
+
+**07 po rollbacku (naprawiony błąd skryptu).** Ponowne `harden.sh` generowało nowe losowe hasła, a użytkownicy
+Mongo z poprzedniego wdrożenia zostawali w wolumenie ("już istnieje") -> logowanie `free5gc_app` nie działało i
+07 samo się cofało. Teraz istniejącym użytkownikom ustawiane jest nowe hasło (`changeUserPassword`).
+
+**07 a wymaganie "URI w NF bez hasła w env".** free5GC czyta URI Mongo z pliku YAML (configmap), nie ze zmiennej
+środowiskowej, więc hasło leży w configmapie NF używających bazy (UDR/NRF/PCF), a Secret `mongodb-cred` służy do
+jego wytworzenia i weryfikacji. S4 po hardeningu: nadal POSSIBLE. Pełne rozwiązanie wymaga generowania configmapy
+z Secretu (initContainer/CSI), poza zakresem.
+
+**Krok 08.** Nie migrowaliśmy działającego UPF/gNB/UE (ryzyko opisane w nagłówku
+`manifests/hardening/08-upf-uransim-ns.yaml`). Wykonano sondę `scripts/step08_probe.sh`
+(`results/after/step08_psa_probe.txt`): pod o profilu UPF (NET_ADMIN, sysctl ip_forward) jest PRZYJĘTY w
+`free5gc-dataplane` (enforce=privileged) i ODRZUCONY w ns z `enforce=baseline` (server-side dry-run). Rdzeń zostaje w
+`free5gc` z `warn/audit=restricted` bez enforce. 1 próba, bez rollbacku (nic nie zmieniono poza pustym namespace).
+
+**CVE (S5).** Jedna liczba w summary: 36 = suma CVE CRITICAL po 3 obrazach (ta sama CVE w dwóch obrazach liczona
+dwa razy); 31 = unikalne identyfikatory CVE. `scripts/make_charts.py` nie istnieje, wykresów nie generowano.

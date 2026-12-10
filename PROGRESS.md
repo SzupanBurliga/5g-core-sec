@@ -103,8 +103,12 @@ Format wpisu: `- [x] <zadanie> — RRRR-MM-DD — wynik / problem`
       `C:\ProgramData\Multipass\backup-resume-fail\`, `state` w multipassd-vm-instances.json 4->1 (kopia
       .orig obok), zimny start VM. Po starcie: `setup.sh pin-ip`, `gtp5g`, `restart-ran`, `verify` — 16/16 Running,
       ping UE 0% strat (RTT 33-47 ms). Klaster w stanie hardening 01-07.
-- [ ] Kampania `after` (uruchomiona 2026-12-10 13:41, log w VM: `~/campaign-after.log`)
-- [ ] Krok 08 (UPF/UERANSIM w osobnym ns), anomalia S6 run1 / max RTT 1.9 s, summary.md + stats, wykresy
+- [x] Kampania `after` — 2026-12-10 (ping 10x20, iperf3 10x10 s UL+DL po poprawce, S6 5x90 s, S9 5x90 s po poprawce pomiaru rejestracji, S1-S5/S7/S8/X3 3x); results/after/runs/
+- [x] Powtórki "przed" po cofnięciu hardeningu (01-07 rollback -> pomiar -> ponowne nałożenie, ping OK po każdym kroku): iperf3, S6 run 1, S9 5x, reg_baseline
+- [x] Anomalia S6 run 1: artefakt (martwe łącze po serii iperf3, n=4; osobno 0% strat n=2); max RTT 1.9 s: niepotwierdzone (max 317 ms, n=10) — setup-notes
+- [x] Krok 08: sonda PSA (`scripts/step08_probe.sh`, results/after/step08_psa_probe.txt), bez migracji UPF/gNB/UE (decyzja w nagłówku 08)
+- [x] stats.py, summary.sh (CVE 36 suma / 31 unikalnych, "mediana [min-max], n", stabilność 3x), threat-model.md zaktualizowany o zmierzone n
+- [ ] BRAK: iperf3 przed/po nieporównywalne (zawieszanie iperf3 w stanie przed: UL n=2, DL n=1 z 10, przyczyna nieustalona); make_charts.py nie istnieje (brak wykresów); snapshot VM do zrobienia przez człowieka; push przez człowieka
 
 ---
 
